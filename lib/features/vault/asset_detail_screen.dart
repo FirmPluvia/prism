@@ -1,0 +1,739 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/constants/app_theme.dart';
+import '../../core/models/asset_category.dart';
+import '../../core/models/vault_item.dart';
+import '../../core/state/vault_controller.dart';
+import '../../core/utils/card_utils.dart';
+import '../../core/utils/esim_utils.dart';
+import '../../widgets/bank_card_visual.dart';
+import '../../widgets/esim_card_visual.dart';
+import '../../widgets/qr_code_view.dart';
+import '../../widgets/secret_field_tile.dart';
+import '../../widgets/totp_code_card.dart';
+import 'asset_editor_screen.dart';
+import 'link_picker_dialog.dart';
+
+class AssetDetailScreen extends StatefulWidget {
+  final VaultController controller;
+  final String itemId;
+  final ValueChanged<String>? onOpenGraphForItem;
+
+  const AssetDetailScreen({
+    super.key,
+    required this.controller,
+    required this.itemId,
+    this.onOpenGraphForItem,
+  });
+
+  @override
+  State<AssetDetailScreen> createState() => _AssetDetailScreenState();
+}
+
+class _AssetDetailScreenState extends State<AssetDetailScreen> {
+  Future<void> _addLink(VaultItem item) async {
+    final result = await showLinkPickerDialog(
+      context,
+      controller: widget.controller,
+      sourceItemId: item.id,
+      sourceTitle: item.title,
+    );
+    if (result == null) return;
+    await widget.controller.addLink(
+      sourceId: item.id,
+      targetId: result.targetItem.id,
+      relationType: result.relationType,
+      customLabel: result.customLabel,
+      note: result.note,
+    );
+  }
+
+  Future<void> _confirmDelete(VaultItem item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('确认删除资产？'),
+        content: Text('将删除「${item.title}」及其相关的关联连线，此操作同步后也会在多端生效。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await widget.controller.deleteItem(item.id);
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) {
+        final ctrl = widget.controller;
+        final item = ctrl.itemById(widget.itemId);
+
+        if (item == null) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('资产详情')),
+            body: const Center(child: Text('该资产已被删除或不存在')),
+          );
+        }
+
+        final mask = ctrl.privacyMaskEnabled;
+        final autoClear = ctrl.prefs.autoClearClipboard;
+        final links = ctrl.linksForItem(item.id);
+        final scheme = Theme.of(context).colorScheme;
+
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(item.title, overflow: TextOverflow.ellipsis),
+            actions: [
+              IconButton(
+                tooltip: item.isFavorite ? '取消收藏' : '收藏',
+                onPressed: () => ctrl.toggleFavorite(item.id),
+                icon: Icon(
+                  item.isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
+                  color: item.isFavorite ? PrismColors.amberAccent : null,
+                ),
+              ),
+              if (widget.onOpenGraphForItem != null)
+                IconButton(
+                  tooltip: '在关联图谱中分析影响',
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    widget.onOpenGraphForItem!(item.id);
+                  },
+                  icon: const Icon(Icons.hub_outlined),
+                ),
+              IconButton(
+                tooltip: '编辑',
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => AssetEditorScreen(
+                      controller: ctrl,
+                      editingItem: item,
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.edit_outlined),
+              ),
+              IconButton(
+                tooltip: '删除',
+                onPressed: () => _confirmDelete(item),
+                icon: const Icon(Icons.delete_outline_rounded),
+              ),
+            ],
+          ),
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+            children: [
+              // Hero Visual Section
+              if (item.category == AssetCategory.bankCard) ...[
+                BankCardVisual(
+                  card: item.bankCardDetails,
+                  privacyMask: mask,
+                  autoClearClipboard: autoClear,
+                ),
+                const SizedBox(height: 14),
+              ],
+              if (item.category == AssetCategory.esim) ...[
+                Builder(builder: (_) {
+                  final esim = item.esimDetails;
+                  final lpa = esim.lpaString.isNotEmpty
+                      ? esim.lpaString
+                      : EsimUtils.buildLpaString(
+                          smdpAddress: esim.smdpAddress,
+                          activationCode: esim.activationCode,
+                          confirmationCode: esim.confirmationCode,
+                        );
+                  return EsimCardVisual(
+                    esim: esim,
+                    privacyMask: mask,
+                    autoClearClipboard: autoClear,
+                    onShowQr: lpa.isEmpty
+                        ? null
+                        : () => showEsimLpaQrDialog(
+                              context,
+                              title: item.title,
+                              lpaString: lpa,
+                            ),
+                    onCheckInKeepAlive: () async {
+                      await ctrl.checkInEsimKeepAlive(item.id);
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('已记录本次保号打卡并顺延有效期')),
+                      );
+                    },
+                  );
+                }),
+                const SizedBox(height: 14),
+              ],
+              if (item.totpSecret != null) ...[
+                TotpCodeCard(
+                  secretOrUri: item.totpSecret!,
+                  privacyMask: mask,
+                  autoClearClipboard: autoClear,
+                ),
+                const SizedBox(height: 14),
+              ],
+
+              // Core Fields Card
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(item.category.icon,
+                              color: item.category.accentColor, size: 19),
+                          const SizedBox(width: 8),
+                          Text(
+                            '${item.category.label}详情',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      ..._buildCategoryDetailTiles(
+                        item,
+                        mask: mask,
+                        autoClear: autoClear,
+                      ),
+                      if (item.customFields.isNotEmpty) ...[
+                        const Divider(height: 24),
+                        Text(
+                          '自定义字段',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        ...item.customFields.map(
+                          (cf) => SecretFieldTile(
+                            label: cf.label,
+                            value: cf.value,
+                            isSensitive: cf.isSensitive,
+                            globalMask: mask && cf.isSensitive,
+                            autoClearClipboard: autoClear,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+
+              if (item.tags.isNotEmpty || item.notes.trim().isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (item.tags.isNotEmpty) ...[
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: item.tags
+                                .map((t) => Chip(label: Text('#$t')))
+                                .toList(),
+                          ),
+                          if (item.notes.trim().isNotEmpty)
+                            const SizedBox(height: 12),
+                        ],
+                        if (item.notes.trim().isNotEmpty) ...[
+                          Text(
+                            '备注',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          SelectableText(
+                            item.notes,
+                            style: const TextStyle(fontSize: 14, height: 1.5),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+
+              const SizedBox(height: 14),
+
+              // Linked Assets Card
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.hub_outlined,
+                              color: PrismColors.indigoAccent, size: 20),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '关联资产 (${links.length})',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 15,
+                              ),
+                            ),
+                          ),
+                          FilledButton.tonalIcon(
+                            onPressed: () => _addLink(item),
+                            icon: const Icon(Icons.add_link_rounded, size: 18),
+                            label: const Text('添加关联'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      if (links.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Text(
+                            '暂无关联记录。你可以把它与手机 eSIM、扣费银行卡、恢复邮箱或相关应用绑定起来。',
+                            style: TextStyle(
+                              color: scheme.onSurfaceVariant,
+                              fontSize: 13,
+                            ),
+                          ),
+                        )
+                      else
+                        ...links.map((resolved) {
+                          final other = resolved.otherItem;
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            decoration: BoxDecoration(
+                              color: scheme.surface,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: scheme.outline),
+                            ),
+                            child: ListTile(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              leading: CircleAvatar(
+                                backgroundColor: other.category.accentColor
+                                    .withValues(alpha: 0.16),
+                                child: Icon(
+                                  other.category.icon,
+                                  color: other.category.accentColor,
+                                  size: 19,
+                                ),
+                              ),
+                              title: Text(
+                                other.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14.5,
+                                ),
+                              ),
+                              subtitle: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${resolved.isOutgoing ? '→' : '←'} ${resolved.relationLabel}',
+                                    style: TextStyle(
+                                      color: scheme.secondary,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  if (resolved.link.note.isNotEmpty)
+                                    Text(
+                                      resolved.link.note,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              trailing: IconButton(
+                                tooltip: '解除关联',
+                                onPressed: () =>
+                                    ctrl.deleteLink(resolved.link.id),
+                                icon: const Icon(Icons.link_off_rounded,
+                                    size: 19),
+                              ),
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => AssetDetailScreen(
+                                    controller: ctrl,
+                                    itemId: other.id,
+                                    onOpenGraphForItem:
+                                        widget.onOpenGraphForItem,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  List<Widget> _buildCategoryDetailTiles(
+    VaultItem item, {
+    required bool mask,
+    required bool autoClear,
+  }) {
+    switch (item.category) {
+      case AssetCategory.account:
+        final d = item.accountDetails;
+        return [
+          SecretFieldTile(
+            label: '用户名',
+            value: d.username,
+            leadingIcon: Icons.person_outline_rounded,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '绑定邮箱',
+            value: d.email,
+            leadingIcon: Icons.email_outlined,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '绑定手机号',
+            value: d.phone,
+            leadingIcon: Icons.phone_outlined,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '密码',
+            value: d.password,
+            isSensitive: true,
+            globalMask: mask,
+            monospace: true,
+            leadingIcon: Icons.password_rounded,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '登录方式',
+            value: d.loginMethod,
+            leadingIcon: Icons.login_rounded,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '网址 / 入口',
+            value: d.website,
+            leadingIcon: Icons.language_rounded,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: 'TOTP 密钥',
+            value: d.totpSecret,
+            isSensitive: true,
+            globalMask: mask,
+            monospace: true,
+            leadingIcon: Icons.security_rounded,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '恢复备用码',
+            value: d.recoveryCodes,
+            isSensitive: true,
+            globalMask: mask,
+            monospace: true,
+            leadingIcon: Icons.restore_page_outlined,
+            autoClearClipboard: autoClear,
+          ),
+        ];
+
+      case AssetCategory.bankCard:
+        final d = item.bankCardDetails;
+        return [
+          SecretFieldTile(
+            label: '发卡机构 / 银行',
+            value: d.bankName,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '卡号',
+            value: CardUtils.formatCardNumber(d.cardNumber),
+            isSensitive: true,
+            globalMask: mask,
+            monospace: true,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '持卡人姓名',
+            value: d.cardholderName,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '有效期',
+            value: d.expiryDate,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: 'CVV 安全码',
+            value: d.cvv,
+            isSensitive: true,
+            globalMask: mask,
+            monospace: true,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: 'PIN 密码',
+            value: d.pin,
+            isSensitive: true,
+            globalMask: mask,
+            monospace: true,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '卡类型 / 组织 / 币种',
+            value: [d.cardType, d.network, d.currency]
+                .where((e) => e.isNotEmpty)
+                .join(' · '),
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '账单地址',
+            value: d.billingAddress,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '账单日 / 还款日',
+            value: [
+              if (d.statementDay.isNotEmpty) '账单 ${d.statementDay}',
+              if (d.dueDay.isNotEmpty) '还款 ${d.dueDay}',
+            ].join('  ·  '),
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '预留手机号',
+            value: d.boundPhone,
+            autoClearClipboard: autoClear,
+          ),
+        ];
+
+      case AssetCategory.esim:
+        final d = item.esimDetails;
+        final lpa = d.lpaString.isNotEmpty
+            ? d.lpaString
+            : EsimUtils.buildLpaString(
+                smdpAddress: d.smdpAddress,
+                activationCode: d.activationCode,
+                confirmationCode: d.confirmationCode,
+              );
+        return [
+          SecretFieldTile(
+            label: '运营商',
+            value: d.provider,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '手机号码',
+            value: d.phoneNumber,
+            monospace: true,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '归属国家 / 地区',
+            value: d.region,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: 'ICCID',
+            value: d.iccid,
+            isSensitive: true,
+            globalMask: mask,
+            monospace: true,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: 'EID',
+            value: d.eid,
+            isSensitive: true,
+            globalMask: mask,
+            monospace: true,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: 'SM-DP+ 地址',
+            value: d.smdpAddress,
+            monospace: true,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '激活码 (Activation Code)',
+            value: d.activationCode,
+            isSensitive: true,
+            globalMask: mask,
+            monospace: true,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '确认码 (Confirmation Code)',
+            value: d.confirmationCode,
+            isSensitive: true,
+            globalMask: mask,
+            monospace: true,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: 'LPA 完整激活串',
+            value: lpa,
+            isSensitive: true,
+            globalMask: mask,
+            monospace: true,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: 'PIN 码',
+            value: d.pin,
+            isSensitive: true,
+            globalMask: mask,
+            monospace: true,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: 'PUK 码',
+            value: d.puk,
+            isSensitive: true,
+            globalMask: mask,
+            monospace: true,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '套餐信息',
+            value: d.planInfo,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '保号规则',
+            value: d.keepAliveRule,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '上次保号 / 下次截止',
+            value: [
+              if (d.lastKeepAliveDate.isNotEmpty) '上次 ${d.lastKeepAliveDate}',
+              if (d.expiryDate.isNotEmpty) '截止 ${d.expiryDate}',
+            ].join('  ·  '),
+            autoClearClipboard: autoClear,
+          ),
+        ];
+
+      case AssetCategory.appIdentity:
+        final d = item.appIdentityDetails;
+        return [
+          SecretFieldTile(
+            label: '应用 / 服务名称',
+            value: d.appName,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '账号 / ID',
+            value: d.accountId,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '区域 / 区服',
+            value: d.region,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '注册邮箱',
+            value: d.email,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '绑定手机号',
+            value: d.phone,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '密码',
+            value: d.password,
+            isSensitive: true,
+            globalMask: mask,
+            monospace: true,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '第三方授权登录方式',
+            value: d.oauthProvider,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '订阅方案 / 续费周期',
+            value: [d.subscriptionInfo, d.renewalDate]
+                .where((e) => e.isNotEmpty)
+                .join(' · '),
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '登录设备备注',
+            value: d.deviceNote,
+            autoClearClipboard: autoClear,
+          ),
+        ];
+
+      case AssetCategory.custom:
+        final d = item.customDetails;
+        return [
+          SecretFieldTile(
+            label: '资产子类型',
+            value: d.assetType,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '标识 / 编号',
+            value: d.identifier,
+            monospace: true,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '密钥 / 凭证内容',
+            value: d.secret,
+            isSensitive: true,
+            globalMask: mask,
+            monospace: true,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '到期时间',
+            value: d.expiryDate,
+            autoClearClipboard: autoClear,
+          ),
+        ];
+    }
+  }
+}

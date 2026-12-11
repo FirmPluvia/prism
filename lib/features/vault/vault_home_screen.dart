@@ -1,0 +1,560 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/constants/app_theme.dart';
+import '../../core/models/asset_category.dart';
+import '../../core/models/vault_item.dart';
+import '../../core/state/vault_controller.dart';
+import '../../core/utils/card_utils.dart';
+import '../../core/utils/esim_utils.dart';
+import 'asset_detail_screen.dart';
+import 'asset_editor_screen.dart';
+
+class VaultHomeScreen extends StatefulWidget {
+  final VaultController controller;
+  final ValueChanged<String>? onOpenGraphForItem;
+
+  const VaultHomeScreen({
+    super.key,
+    required this.controller,
+    this.onOpenGraphForItem,
+  });
+
+  @override
+  State<VaultHomeScreen> createState() => _VaultHomeScreenState();
+}
+
+class _VaultHomeScreenState extends State<VaultHomeScreen> {
+  final _searchCtrl = TextEditingController();
+  AssetCategory? _selectedCategory;
+  String? _selectedTag;
+  bool _favoritesOnly = false;
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  List<VaultItem> _filteredItems(List<VaultItem> all) {
+    final query = _searchCtrl.text.trim().toLowerCase();
+    final list = all.where((item) {
+      if (_selectedCategory != null && item.category != _selectedCategory) {
+        return false;
+      }
+      if (_favoritesOnly && !item.isFavorite) {
+        return false;
+      }
+      if (_selectedTag != null && !item.tags.contains(_selectedTag)) {
+        return false;
+      }
+      if (query.isNotEmpty && !item.searchCorpus.contains(query)) {
+        return false;
+      }
+      return true;
+    }).toList();
+
+    list.sort((a, b) {
+      if (a.isFavorite != b.isFavorite) return a.isFavorite ? -1 : 1;
+      return b.updatedAt.compareTo(a.updatedAt);
+    });
+    return list;
+  }
+
+  Future<void> _openEditor({AssetCategory? initialCategory}) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => AssetEditorScreen(
+          controller: widget.controller,
+          initialCategory: initialCategory,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openDetail(VaultItem item) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => AssetDetailScreen(
+          controller: widget.controller,
+          itemId: item.id,
+          onOpenGraphForItem: widget.onOpenGraphForItem,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ctrl = widget.controller;
+    final all = ctrl.activeItems;
+    final filtered = _filteredItems(all);
+    final scheme = Theme.of(context).colorScheme;
+
+    final categoryCounts = <AssetCategory, int>{
+      for (final c in AssetCategory.values) c: 0,
+    };
+    final allTags = <String>{};
+    for (final item in all) {
+      categoryCounts[item.category] = (categoryCounts[item.category] ?? 0) + 1;
+      allTags.addAll(item.tags);
+    }
+
+    final expiringCount =
+        ctrl.expiringEsims.length + ctrl.expiringBankCards.length;
+
+    return Scaffold(
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _openEditor(initialCategory: _selectedCategory),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('新增资产'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 92),
+        children: [
+          // Search bar + favorite toggle
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _searchCtrl,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    hintText: '搜索名称、卡号尾号、手机号、运营商、标签...',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: _searchCtrl.text.isNotEmpty
+                        ? IconButton(
+                            onPressed: () {
+                              _searchCtrl.clear();
+                              setState(() {});
+                            },
+                            icon: const Icon(Icons.close_rounded),
+                          )
+                        : null,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filledTonal(
+                tooltip: _favoritesOnly ? '显示全部' : '仅看收藏',
+                onPressed: () =>
+                    setState(() => _favoritesOnly = !_favoritesOnly),
+                icon: Icon(
+                  _favoritesOnly ? Icons.star_rounded : Icons.star_border_rounded,
+                  color: _favoritesOnly ? PrismColors.amberAccent : null,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Category chips
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                ChoiceChip(
+                  label: Text('全部 (${all.length})'),
+                  selected: _selectedCategory == null,
+                  onSelected: (_) => setState(() => _selectedCategory = null),
+                ),
+                const SizedBox(width: 8),
+                ...AssetCategory.values.map((cat) {
+                  final count = categoryCounts[cat] ?? 0;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      avatar: Icon(
+                        cat.icon,
+                        size: 16,
+                        color: cat.accentColor,
+                      ),
+                      label: Text('${cat.shortLabel} ($count)'),
+                      selected: _selectedCategory == cat,
+                      onSelected: (_) => setState(() {
+                        _selectedCategory =
+                            _selectedCategory == cat ? null : cat;
+                      }),
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+
+          // Tag filter row
+          if (allTags.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  Icon(Icons.sell_outlined,
+                      size: 15, color: scheme.onSurfaceVariant),
+                  const SizedBox(width: 6),
+                  ...allTags.map((tag) {
+                    final selected = _selectedTag == tag;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: FilterChip(
+                        visualDensity: VisualDensity.compact,
+                        label: Text('#$tag', style: const TextStyle(fontSize: 12)),
+                        selected: selected,
+                        onSelected: (_) => setState(() {
+                          _selectedTag = selected ? null : tag;
+                        }),
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            ),
+          ],
+
+          // Expiring alert banner
+          if (expiringCount > 0 && _searchCtrl.text.isEmpty) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: PrismColors.amberAccent.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: PrismColors.amberAccent.withValues(alpha: 0.45),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.notifications_active_outlined,
+                    color: PrismColors.amberAccent,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      '有 $expiringCount 项 eSIM 保号或银行卡即将/已经到期，请注意及时处理。',
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+
+          const SizedBox(height: 14),
+
+          if (filtered.isEmpty)
+            _EmptyVaultPlaceholder(
+              hasAnyItems: all.isNotEmpty,
+              onCreate: () => _openEditor(initialCategory: _selectedCategory),
+              onLoadSample: all.isEmpty ? ctrl.loadSampleData : null,
+            )
+          else
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final maxW = constraints.maxWidth;
+                final cols = maxW >= 1060 ? 3 : (maxW >= 680 ? 2 : 1);
+                if (cols == 1) {
+                  return Column(
+                    children: filtered
+                        .map((item) => Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: _AssetGridCard(
+                                item: item,
+                                controller: ctrl,
+                                onTap: () => _openDetail(item),
+                              ),
+                            ))
+                        .toList(),
+                  );
+                }
+
+                const spacing = 12.0;
+                final itemWidth = (maxW - spacing * (cols - 1)) / cols;
+                return Wrap(
+                  spacing: spacing,
+                  runSpacing: spacing,
+                  children: filtered
+                      .map((item) => SizedBox(
+                            width: itemWidth,
+                            child: _AssetGridCard(
+                              item: item,
+                              controller: ctrl,
+                              onTap: () => _openDetail(item),
+                            ),
+                          ))
+                      .toList(),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AssetGridCard extends StatelessWidget {
+  final VaultItem item;
+  final VaultController controller;
+  final VoidCallback onTap;
+
+  const _AssetGridCard({
+    required this.item,
+    required this.controller,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final linkCount = controller.linkCountForItem(item.id);
+    final mask = controller.privacyMaskEnabled;
+
+    String? statusBadge;
+    Color statusColor = scheme.secondary;
+
+    if (item.category == AssetCategory.esim) {
+      final esim = item.esimDetails;
+      final days = EsimUtils.daysRemaining(esim.expiryDate);
+      final st = EsimUtils.evaluateKeepAliveStatus(esim.expiryDate);
+      if (days != null) {
+        statusBadge = days < 0 ? '逾期 ${-days} 天' : '保号剩 $days 天';
+        switch (st) {
+          case KeepAliveStatus.expired:
+            statusColor = PrismColors.roseAccent;
+          case KeepAliveStatus.urgent:
+            statusColor = PrismColors.amberAccent;
+          case KeepAliveStatus.upcoming:
+            statusColor = const Color(0xFF38BDF8);
+          case KeepAliveStatus.healthy:
+            statusColor = PrismColors.emeraldAccent;
+          case KeepAliveStatus.none:
+            break;
+        }
+      }
+    } else if (item.category == AssetCategory.bankCard) {
+      final card = item.bankCardDetails;
+      final days = CardUtils.daysUntilExpiry(card.expiryDate);
+      if (card.last4.isNotEmpty) {
+        statusBadge = mask ? '•••• ${card.last4}' : card.network;
+        statusColor = PrismColors.amberAccent;
+      }
+      if (days != null && days <= 60) {
+        statusBadge = days < 0 ? '卡已过期' : '$days天后到期';
+        statusColor = PrismColors.roseAccent;
+      }
+    } else if (item.totpSecret != null) {
+      statusBadge = '2FA';
+      statusColor = PrismColors.emeraldAccent;
+    }
+
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: item.category.accentColor.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      item.category.icon,
+                      color: item.category.accentColor,
+                      size: 21,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                item.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 15,
+                                ),
+                              ),
+                            ),
+                            if (item.isFavorite)
+                              const Padding(
+                                padding: EdgeInsets.only(left: 4),
+                                child: Icon(
+                                  Icons.star_rounded,
+                                  size: 16,
+                                  color: PrismColors.amberAccent,
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          item.displaySubtitle.isEmpty
+                              ? item.category.label
+                              : item.displaySubtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  _MiniPill(
+                    label: item.category.shortLabel,
+                    color: item.category.accentColor,
+                  ),
+                  if (statusBadge != null)
+                    _MiniPill(
+                      label: statusBadge,
+                      color: statusColor,
+                    ),
+                  if (linkCount > 0)
+                    _MiniPill(
+                      icon: Icons.hub_outlined,
+                      label: '$linkCount 关联',
+                      color: PrismColors.indigoAccent,
+                    ),
+                  ...item.tags.take(2).map(
+                        (tag) => _MiniPill(
+                          label: '#$tag',
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MiniPill extends StatelessWidget {
+  final String label;
+  final Color color;
+  final IconData? icon;
+
+  const _MiniPill({
+    required this.label,
+    required this.color,
+    this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 12, color: color),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyVaultPlaceholder extends StatelessWidget {
+  final bool hasAnyItems;
+  final VoidCallback onCreate;
+  final Future<void> Function()? onLoadSample;
+
+  const _EmptyVaultPlaceholder({
+    required this.hasAnyItems,
+    required this.onCreate,
+    this.onLoadSample,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          children: [
+            Icon(
+              hasAnyItems
+                  ? Icons.filter_list_off_rounded
+                  : Icons.shield_outlined,
+              size: 46,
+              color: scheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              hasAnyItems ? '没有匹配的资产记录' : '保险库还是空的',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              hasAnyItems
+                  ? '尝试更换关键词或清除分类/标签筛选条件'
+                  : '开始记录账号密码、银行卡、虚拟 eSIM 与应用关联关系',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              children: [
+                FilledButton.icon(
+                  onPressed: onCreate,
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('新增第一项资产'),
+                ),
+                if (onLoadSample != null)
+                  OutlinedButton.icon(
+                    onPressed: onLoadSample,
+                    icon: const Icon(Icons.auto_awesome_outlined),
+                    label: const Text('加载演示数据'),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

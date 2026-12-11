@@ -1,0 +1,515 @@
+import 'asset_category.dart';
+import 'custom_field.dart';
+
+class AccountDetails {
+  final String username;
+  final String email;
+  final String phone;
+  final String password;
+  final String website;
+  final String totpSecret;
+  final String recoveryCodes;
+  final String loginMethod;
+
+  const AccountDetails({
+    this.username = '',
+    this.email = '',
+    this.phone = '',
+    this.password = '',
+    this.website = '',
+    this.totpSecret = '',
+    this.recoveryCodes = '',
+    this.loginMethod = '',
+  });
+
+  factory AccountDetails.fromMap(Map<String, dynamic> map) {
+    return AccountDetails(
+      username: map['username'] as String? ?? '',
+      email: map['email'] as String? ?? '',
+      phone: map['phone'] as String? ?? '',
+      password: map['password'] as String? ?? '',
+      website: map['website'] as String? ?? '',
+      totpSecret: map['totpSecret'] as String? ?? '',
+      recoveryCodes: map['recoveryCodes'] as String? ?? '',
+      loginMethod: map['loginMethod'] as String? ?? '',
+    );
+  }
+
+  Map<String, dynamic> toMap() => <String, dynamic>{
+        'username': username,
+        'email': email,
+        'phone': phone,
+        'password': password,
+        'website': website,
+        'totpSecret': totpSecret,
+        'recoveryCodes': recoveryCodes,
+        'loginMethod': loginMethod,
+      };
+}
+
+class BankCardDetails {
+  final String bankName;
+  final String cardholderName;
+  final String cardNumber;
+  final String expiryDate;
+  final String cvv;
+  final String pin;
+  final String cardType;
+  final String network;
+  final String currency;
+  final String billingAddress;
+  final String statementDay;
+  final String dueDay;
+  final String boundPhone;
+
+  const BankCardDetails({
+    this.bankName = '',
+    this.cardholderName = '',
+    this.cardNumber = '',
+    this.expiryDate = '',
+    this.cvv = '',
+    this.pin = '',
+    this.cardType = '借记卡',
+    this.network = 'Visa',
+    this.currency = 'USD',
+    this.billingAddress = '',
+    this.statementDay = '',
+    this.dueDay = '',
+    this.boundPhone = '',
+  });
+
+  String get last4 {
+    final digits = cardNumber.replaceAll(RegExp(r'\D'), '');
+    if (digits.length < 4) return digits;
+    return digits.substring(digits.length - 4);
+  }
+
+  factory BankCardDetails.fromMap(Map<String, dynamic> map) {
+    return BankCardDetails(
+      bankName: map['bankName'] as String? ?? '',
+      cardholderName: map['cardholderName'] as String? ?? '',
+      cardNumber: map['cardNumber'] as String? ?? '',
+      expiryDate: map['expiryDate'] as String? ?? '',
+      cvv: map['cvv'] as String? ?? '',
+      pin: map['pin'] as String? ?? '',
+      cardType: map['cardType'] as String? ?? '借记卡',
+      network: map['network'] as String? ?? 'Visa',
+      currency: map['currency'] as String? ?? 'USD',
+      billingAddress: map['billingAddress'] as String? ?? '',
+      statementDay: map['statementDay'] as String? ?? '',
+      dueDay: map['dueDay'] as String? ?? '',
+      boundPhone: map['boundPhone'] as String? ?? '',
+    );
+  }
+
+  Map<String, dynamic> toMap() => <String, dynamic>{
+        'bankName': bankName,
+        'cardholderName': cardholderName,
+        'cardNumber': cardNumber,
+        'expiryDate': expiryDate,
+        'cvv': cvv,
+        'pin': pin,
+        'cardType': cardType,
+        'network': network,
+        'currency': currency,
+        'billingAddress': billingAddress,
+        'statementDay': statementDay,
+        'dueDay': dueDay,
+        'boundPhone': boundPhone,
+      };
+}
+
+class EsimDetails {
+  final String provider;
+  final String phoneNumber;
+  final String region;
+  final String iccid;
+  final String eid;
+  final String smdpAddress;
+  final String activationCode;
+  final String confirmationCode;
+  final String lpaString;
+  final String pin;
+  final String puk;
+  final String planInfo;
+  final String expiryDate;
+  final String keepAliveRule;
+  final String lastKeepAliveDate;
+  final int keepAliveCycleDays;
+  final String status;
+
+  const EsimDetails({
+    this.provider = '',
+    this.phoneNumber = '',
+    this.region = '',
+    this.iccid = '',
+    this.eid = '',
+    this.smdpAddress = '',
+    this.activationCode = '',
+    this.confirmationCode = '',
+    this.lpaString = '',
+    this.pin = '',
+    this.puk = '',
+    this.planInfo = '',
+    this.expiryDate = '',
+    this.keepAliveRule = '',
+    this.lastKeepAliveDate = '',
+    this.keepAliveCycleDays = 180,
+    this.status = '使用中',
+  });
+
+  factory EsimDetails.fromMap(Map<String, dynamic> map) {
+    return EsimDetails(
+      provider: map['provider'] as String? ?? '',
+      phoneNumber: map['phoneNumber'] as String? ?? '',
+      region: map['region'] as String? ?? '',
+      iccid: map['iccid'] as String? ?? '',
+      eid: map['eid'] as String? ?? '',
+      smdpAddress: map['smdpAddress'] as String? ?? '',
+      activationCode: map['activationCode'] as String? ?? '',
+      confirmationCode: map['confirmationCode'] as String? ?? '',
+      lpaString: map['lpaString'] as String? ?? '',
+      pin: map['pin'] as String? ?? '',
+      puk: map['puk'] as String? ?? '',
+      planInfo: map['planInfo'] as String? ?? '',
+      expiryDate: map['expiryDate'] as String? ?? '',
+      keepAliveRule: map['keepAliveRule'] as String? ?? '',
+      lastKeepAliveDate: map['lastKeepAliveDate'] as String? ?? '',
+      keepAliveCycleDays: (map['keepAliveCycleDays'] as num?)?.toInt() ?? 180,
+      status: map['status'] as String? ?? '使用中',
+    );
+  }
+
+  Map<String, dynamic> toMap() => <String, dynamic>{
+        'provider': provider,
+        'phoneNumber': phoneNumber,
+        'region': region,
+        'iccid': iccid,
+        'eid': eid,
+        'smdpAddress': smdpAddress,
+        'activationCode': activationCode,
+        'confirmationCode': confirmationCode,
+        'lpaString': lpaString,
+        'pin': pin,
+        'puk': puk,
+        'planInfo': planInfo,
+        'expiryDate': expiryDate,
+        'keepAliveRule': keepAliveRule,
+        'lastKeepAliveDate': lastKeepAliveDate,
+        'keepAliveCycleDays': keepAliveCycleDays,
+        'status': status,
+      };
+}
+
+class AppIdentityDetails {
+  final String appName;
+  final String accountId;
+  final String region;
+  final String email;
+  final String phone;
+  final String password;
+  final String totpSecret;
+  final String oauthProvider;
+  final String subscriptionInfo;
+  final String renewalDate;
+  final String deviceNote;
+
+  const AppIdentityDetails({
+    this.appName = '',
+    this.accountId = '',
+    this.region = '',
+    this.email = '',
+    this.phone = '',
+    this.password = '',
+    this.totpSecret = '',
+    this.oauthProvider = '',
+    this.subscriptionInfo = '',
+    this.renewalDate = '',
+    this.deviceNote = '',
+  });
+
+  factory AppIdentityDetails.fromMap(Map<String, dynamic> map) {
+    return AppIdentityDetails(
+      appName: map['appName'] as String? ?? '',
+      accountId: map['accountId'] as String? ?? '',
+      region: map['region'] as String? ?? '',
+      email: map['email'] as String? ?? '',
+      phone: map['phone'] as String? ?? '',
+      password: map['password'] as String? ?? '',
+      totpSecret: map['totpSecret'] as String? ?? '',
+      oauthProvider: map['oauthProvider'] as String? ?? '',
+      subscriptionInfo: map['subscriptionInfo'] as String? ?? '',
+      renewalDate: map['renewalDate'] as String? ?? '',
+      deviceNote: map['deviceNote'] as String? ?? '',
+    );
+  }
+
+  Map<String, dynamic> toMap() => <String, dynamic>{
+        'appName': appName,
+        'accountId': accountId,
+        'region': region,
+        'email': email,
+        'phone': phone,
+        'password': password,
+        'totpSecret': totpSecret,
+        'oauthProvider': oauthProvider,
+        'subscriptionInfo': subscriptionInfo,
+        'renewalDate': renewalDate,
+        'deviceNote': deviceNote,
+      };
+}
+
+class CustomAssetDetails {
+  final String assetType;
+  final String identifier;
+  final String secret;
+  final String expiryDate;
+
+  const CustomAssetDetails({
+    this.assetType = '',
+    this.identifier = '',
+    this.secret = '',
+    this.expiryDate = '',
+  });
+
+  factory CustomAssetDetails.fromMap(Map<String, dynamic> map) {
+    return CustomAssetDetails(
+      assetType: map['assetType'] as String? ?? '',
+      identifier: map['identifier'] as String? ?? '',
+      secret: map['secret'] as String? ?? '',
+      expiryDate: map['expiryDate'] as String? ?? '',
+    );
+  }
+
+  Map<String, dynamic> toMap() => <String, dynamic>{
+        'assetType': assetType,
+        'identifier': identifier,
+        'secret': secret,
+        'expiryDate': expiryDate,
+      };
+}
+
+class VaultItem {
+  final String id;
+  final AssetCategory category;
+  final String title;
+  final String subtitle;
+  final List<String> tags;
+  final bool isFavorite;
+  final String notes;
+  final Map<String, dynamic> details;
+  final List<CustomField> customFields;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+
+  const VaultItem({
+    required this.id,
+    required this.category,
+    required this.title,
+    this.subtitle = '',
+    this.tags = const [],
+    this.isFavorite = false,
+    this.notes = '',
+    this.details = const {},
+    this.customFields = const [],
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+  });
+
+  bool get isDeleted => deletedAt != null;
+
+  AccountDetails get accountDetails => AccountDetails.fromMap(details);
+  BankCardDetails get bankCardDetails => BankCardDetails.fromMap(details);
+  EsimDetails get esimDetails => EsimDetails.fromMap(details);
+  AppIdentityDetails get appIdentityDetails => AppIdentityDetails.fromMap(details);
+  CustomAssetDetails get customDetails => CustomAssetDetails.fromMap(details);
+
+  String? get primaryPassword {
+    switch (category) {
+      case AssetCategory.account:
+        final p = accountDetails.password;
+        return p.isEmpty ? null : p;
+      case AssetCategory.appIdentity:
+        final p = appIdentityDetails.password;
+        return p.isEmpty ? null : p;
+      case AssetCategory.custom:
+        final p = customDetails.secret;
+        return p.isEmpty ? null : p;
+      case AssetCategory.bankCard:
+      case AssetCategory.esim:
+        return null;
+    }
+  }
+
+  String? get totpSecret {
+    switch (category) {
+      case AssetCategory.account:
+        final s = accountDetails.totpSecret;
+        return s.isEmpty ? null : s;
+      case AssetCategory.appIdentity:
+        final s = appIdentityDetails.totpSecret;
+        return s.isEmpty ? null : s;
+      default:
+        return null;
+    }
+  }
+
+  String get displaySubtitle {
+    if (subtitle.trim().isNotEmpty) return subtitle.trim();
+    switch (category) {
+      case AssetCategory.account:
+        final d = accountDetails;
+        if (d.username.isNotEmpty) return d.username;
+        if (d.email.isNotEmpty) return d.email;
+        return d.website;
+      case AssetCategory.bankCard:
+        final d = bankCardDetails;
+        final last4 = d.last4.isNotEmpty ? '尾号 ${d.last4}' : '';
+        return [d.bankName, last4].where((e) => e.isNotEmpty).join(' · ');
+      case AssetCategory.esim:
+        final d = esimDetails;
+        return [d.provider, d.phoneNumber].where((e) => e.isNotEmpty).join(' · ');
+      case AssetCategory.appIdentity:
+        final d = appIdentityDetails;
+        return [d.appName, d.accountId.isNotEmpty ? d.accountId : d.email]
+            .where((e) => e.isNotEmpty)
+            .join(' · ');
+      case AssetCategory.custom:
+        final d = customDetails;
+        return [d.assetType, d.identifier].where((e) => e.isNotEmpty).join(' · ');
+    }
+  }
+
+  String get searchCorpus {
+    final buffer = <String>[
+      title,
+      subtitle,
+      category.label,
+      notes,
+      ...tags,
+    ];
+    switch (category) {
+      case AssetCategory.account:
+        final d = accountDetails;
+        buffer.addAll([d.username, d.email, d.phone, d.website, d.loginMethod]);
+      case AssetCategory.bankCard:
+        final d = bankCardDetails;
+        buffer.addAll([
+          d.bankName,
+          d.cardholderName,
+          d.last4,
+          d.network,
+          d.currency,
+          d.cardType,
+          d.boundPhone,
+        ]);
+      case AssetCategory.esim:
+        final d = esimDetails;
+        buffer.addAll([
+          d.provider,
+          d.phoneNumber,
+          d.region,
+          d.iccid,
+          d.planInfo,
+          d.keepAliveRule,
+          d.status,
+        ]);
+      case AssetCategory.appIdentity:
+        final d = appIdentityDetails;
+        buffer.addAll([
+          d.appName,
+          d.accountId,
+          d.region,
+          d.email,
+          d.phone,
+          d.oauthProvider,
+          d.subscriptionInfo,
+        ]);
+      case AssetCategory.custom:
+        final d = customDetails;
+        buffer.addAll([d.assetType, d.identifier]);
+    }
+    for (final cf in customFields) {
+      buffer.add(cf.label);
+      if (!cf.isSensitive) buffer.add(cf.value);
+    }
+    return buffer.join(' ').toLowerCase();
+  }
+
+  VaultItem copyWith({
+    String? id,
+    AssetCategory? category,
+    String? title,
+    String? subtitle,
+    List<String>? tags,
+    bool? isFavorite,
+    String? notes,
+    Map<String, dynamic>? details,
+    List<CustomField>? customFields,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    DateTime? deletedAt,
+    bool clearDeletedAt = false,
+  }) {
+    return VaultItem(
+      id: id ?? this.id,
+      category: category ?? this.category,
+      title: title ?? this.title,
+      subtitle: subtitle ?? this.subtitle,
+      tags: tags ?? this.tags,
+      isFavorite: isFavorite ?? this.isFavorite,
+      notes: notes ?? this.notes,
+      details: details ?? this.details,
+      customFields: customFields ?? this.customFields,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
+    );
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'id': id,
+        'category': category.id,
+        'title': title,
+        'subtitle': subtitle,
+        'tags': tags,
+        'isFavorite': isFavorite,
+        'notes': notes,
+        'details': details,
+        'customFields': customFields.map((e) => e.toJson()).toList(),
+        'createdAt': createdAt.toUtc().toIso8601String(),
+        'updatedAt': updatedAt.toUtc().toIso8601String(),
+        'deletedAt': deletedAt?.toUtc().toIso8601String(),
+      };
+
+  factory VaultItem.fromJson(Map<String, dynamic> json) {
+    final now = DateTime.now().toUtc();
+    return VaultItem(
+      id: json['id'] as String? ?? '',
+      category: AssetCategory.fromId(json['category'] as String?),
+      title: json['title'] as String? ?? '',
+      subtitle: json['subtitle'] as String? ?? '',
+      tags: (json['tags'] as List<dynamic>? ?? const [])
+          .map((e) => e.toString())
+          .toList(),
+      isFavorite: json['isFavorite'] as bool? ?? false,
+      notes: json['notes'] as String? ?? '',
+      details: Map<String, dynamic>.from(
+        json['details'] as Map<String, dynamic>? ?? const {},
+      ),
+      customFields: (json['customFields'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(CustomField.fromJson)
+          .toList(),
+      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '')?.toUtc() ??
+          now,
+      updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? '')?.toUtc() ??
+          now,
+      deletedAt: json['deletedAt'] != null
+          ? DateTime.tryParse(json['deletedAt'] as String)?.toUtc()
+          : null,
+    );
+  }
+}

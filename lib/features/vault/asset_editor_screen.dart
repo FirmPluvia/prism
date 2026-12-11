@@ -1,0 +1,1252 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../core/models/asset_category.dart';
+import '../../core/models/custom_field.dart';
+import '../../core/models/vault_item.dart';
+import '../../core/state/vault_controller.dart';
+import '../../core/utils/card_utils.dart';
+import '../../core/utils/esim_utils.dart';
+import '../../widgets/password_generator_sheet.dart';
+import 'link_picker_dialog.dart';
+
+class AssetEditorScreen extends StatefulWidget {
+  final VaultController controller;
+  final VaultItem? editingItem;
+  final AssetCategory? initialCategory;
+
+  const AssetEditorScreen({
+    super.key,
+    required this.controller,
+    this.editingItem,
+    this.initialCategory,
+  });
+
+  @override
+  State<AssetEditorScreen> createState() => _AssetEditorScreenState();
+}
+
+class _AssetEditorScreenState extends State<AssetEditorScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _uuid = const Uuid();
+
+  late AssetCategory _category;
+  late bool _isFavorite;
+  late List<String> _tags;
+  late List<CustomField> _customFields;
+  final List<LinkPickerResult> _pendingLinks = [];
+
+  // Common controllers
+  late TextEditingController _titleCtrl;
+  late TextEditingController _subtitleCtrl;
+  late TextEditingController _notesCtrl;
+  final _tagInputCtrl = TextEditingController();
+
+  // Account controllers
+  late TextEditingController _accUserCtrl;
+  late TextEditingController _accEmailCtrl;
+  late TextEditingController _accPhoneCtrl;
+  late TextEditingController _accPassCtrl;
+  late TextEditingController _accSiteCtrl;
+  late TextEditingController _accTotpCtrl;
+  late TextEditingController _accRecoveryCtrl;
+  late TextEditingController _accLoginMethodCtrl;
+
+  // BankCard controllers
+  late TextEditingController _cardBankCtrl;
+  late TextEditingController _cardHolderCtrl;
+  late TextEditingController _cardNumberCtrl;
+  late TextEditingController _cardExpiryCtrl;
+  late TextEditingController _cardCvvCtrl;
+  late TextEditingController _cardPinCtrl;
+  late String _cardType;
+  late String _cardNetwork;
+  late TextEditingController _cardCurrencyCtrl;
+  late TextEditingController _cardBillingCtrl;
+  late TextEditingController _cardStmtDayCtrl;
+  late TextEditingController _cardDueDayCtrl;
+  late TextEditingController _cardPhoneCtrl;
+
+  // eSIM controllers
+  late TextEditingController _esimProviderCtrl;
+  late TextEditingController _esimPhoneCtrl;
+  late TextEditingController _esimRegionCtrl;
+  late TextEditingController _esimIccidCtrl;
+  late TextEditingController _esimEidCtrl;
+  late TextEditingController _esimSmdpCtrl;
+  late TextEditingController _esimActCtrl;
+  late TextEditingController _esimConfCtrl;
+  late TextEditingController _esimLpaCtrl;
+  late TextEditingController _esimPinCtrl;
+  late TextEditingController _esimPukCtrl;
+  late TextEditingController _esimPlanCtrl;
+  late TextEditingController _esimExpiryCtrl;
+  late TextEditingController _esimRuleCtrl;
+  late TextEditingController _esimLastCheckCtrl;
+  late TextEditingController _esimCycleDaysCtrl;
+  late String _esimStatus;
+
+  // AppIdentity controllers
+  late TextEditingController _appNameCtrl;
+  late TextEditingController _appAccIdCtrl;
+  late TextEditingController _appRegionCtrl;
+  late TextEditingController _appEmailCtrl;
+  late TextEditingController _appPhoneCtrl;
+  late TextEditingController _appPassCtrl;
+  late TextEditingController _appTotpCtrl;
+  late TextEditingController _appOauthCtrl;
+  late TextEditingController _appSubCtrl;
+  late TextEditingController _appRenewalCtrl;
+  late TextEditingController _appDeviceCtrl;
+
+  // Custom asset controllers
+  late TextEditingController _cusTypeCtrl;
+  late TextEditingController _cusIdCtrl;
+  late TextEditingController _cusSecretCtrl;
+  late TextEditingController _cusExpiryCtrl;
+
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final item = widget.editingItem;
+    _category =
+        item?.category ?? widget.initialCategory ?? AssetCategory.account;
+    _isFavorite = item?.isFavorite ?? false;
+    _tags = List<String>.from(item?.tags ?? const []);
+    _customFields = List<CustomField>.from(item?.customFields ?? const []);
+
+    _titleCtrl = TextEditingController(text: item?.title ?? '');
+    _subtitleCtrl = TextEditingController(text: item?.subtitle ?? '');
+    _notesCtrl = TextEditingController(text: item?.notes ?? '');
+
+    final acc = item?.accountDetails ?? const AccountDetails();
+    _accUserCtrl = TextEditingController(text: acc.username);
+    _accEmailCtrl = TextEditingController(text: acc.email);
+    _accPhoneCtrl = TextEditingController(text: acc.phone);
+    _accPassCtrl = TextEditingController(text: acc.password);
+    _accSiteCtrl = TextEditingController(text: acc.website);
+    _accTotpCtrl = TextEditingController(text: acc.totpSecret);
+    _accRecoveryCtrl = TextEditingController(text: acc.recoveryCodes);
+    _accLoginMethodCtrl = TextEditingController(text: acc.loginMethod);
+
+    final card = item?.bankCardDetails ?? const BankCardDetails();
+    _cardBankCtrl = TextEditingController(text: card.bankName);
+    _cardHolderCtrl = TextEditingController(text: card.cardholderName);
+    _cardNumberCtrl = TextEditingController(text: card.cardNumber);
+    _cardExpiryCtrl = TextEditingController(text: card.expiryDate);
+    _cardCvvCtrl = TextEditingController(text: card.cvv);
+    _cardPinCtrl = TextEditingController(text: card.pin);
+    _cardType = card.cardType.isEmpty ? '借记卡' : card.cardType;
+    _cardNetwork = card.network.isEmpty ? 'Visa' : card.network;
+    _cardCurrencyCtrl = TextEditingController(text: card.currency);
+    _cardBillingCtrl = TextEditingController(text: card.billingAddress);
+    _cardStmtDayCtrl = TextEditingController(text: card.statementDay);
+    _cardDueDayCtrl = TextEditingController(text: card.dueDay);
+    _cardPhoneCtrl = TextEditingController(text: card.boundPhone);
+
+    final esim = item?.esimDetails ?? const EsimDetails();
+    _esimProviderCtrl = TextEditingController(text: esim.provider);
+    _esimPhoneCtrl = TextEditingController(text: esim.phoneNumber);
+    _esimRegionCtrl = TextEditingController(text: esim.region);
+    _esimIccidCtrl = TextEditingController(text: esim.iccid);
+    _esimEidCtrl = TextEditingController(text: esim.eid);
+    _esimSmdpCtrl = TextEditingController(text: esim.smdpAddress);
+    _esimActCtrl = TextEditingController(text: esim.activationCode);
+    _esimConfCtrl = TextEditingController(text: esim.confirmationCode);
+    _esimLpaCtrl = TextEditingController(text: esim.lpaString);
+    _esimPinCtrl = TextEditingController(text: esim.pin);
+    _esimPukCtrl = TextEditingController(text: esim.puk);
+    _esimPlanCtrl = TextEditingController(text: esim.planInfo);
+    _esimExpiryCtrl = TextEditingController(text: esim.expiryDate);
+    _esimRuleCtrl = TextEditingController(text: esim.keepAliveRule);
+    _esimLastCheckCtrl = TextEditingController(text: esim.lastKeepAliveDate);
+    _esimCycleDaysCtrl = TextEditingController(
+      text: esim.keepAliveCycleDays.toString(),
+    );
+    _esimStatus = esim.status.isEmpty ? '使用中' : esim.status;
+
+    final app = item?.appIdentityDetails ?? const AppIdentityDetails();
+    _appNameCtrl = TextEditingController(text: app.appName);
+    _appAccIdCtrl = TextEditingController(text: app.accountId);
+    _appRegionCtrl = TextEditingController(text: app.region);
+    _appEmailCtrl = TextEditingController(text: app.email);
+    _appPhoneCtrl = TextEditingController(text: app.phone);
+    _appPassCtrl = TextEditingController(text: app.password);
+    _appTotpCtrl = TextEditingController(text: app.totpSecret);
+    _appOauthCtrl = TextEditingController(text: app.oauthProvider);
+    _appSubCtrl = TextEditingController(text: app.subscriptionInfo);
+    _appRenewalCtrl = TextEditingController(text: app.renewalDate);
+    _appDeviceCtrl = TextEditingController(text: app.deviceNote);
+
+    final cus = item?.customDetails ?? const CustomAssetDetails();
+    _cusTypeCtrl = TextEditingController(text: cus.assetType);
+    _cusIdCtrl = TextEditingController(text: cus.identifier);
+    _cusSecretCtrl = TextEditingController(text: cus.secret);
+    _cusExpiryCtrl = TextEditingController(text: cus.expiryDate);
+  }
+
+  @override
+  void dispose() {
+    for (final c in [
+      _titleCtrl,
+      _subtitleCtrl,
+      _notesCtrl,
+      _tagInputCtrl,
+      _accUserCtrl,
+      _accEmailCtrl,
+      _accPhoneCtrl,
+      _accPassCtrl,
+      _accSiteCtrl,
+      _accTotpCtrl,
+      _accRecoveryCtrl,
+      _accLoginMethodCtrl,
+      _cardBankCtrl,
+      _cardHolderCtrl,
+      _cardNumberCtrl,
+      _cardExpiryCtrl,
+      _cardCvvCtrl,
+      _cardPinCtrl,
+      _cardCurrencyCtrl,
+      _cardBillingCtrl,
+      _cardStmtDayCtrl,
+      _cardDueDayCtrl,
+      _cardPhoneCtrl,
+      _esimProviderCtrl,
+      _esimPhoneCtrl,
+      _esimRegionCtrl,
+      _esimIccidCtrl,
+      _esimEidCtrl,
+      _esimSmdpCtrl,
+      _esimActCtrl,
+      _esimConfCtrl,
+      _esimLpaCtrl,
+      _esimPinCtrl,
+      _esimPukCtrl,
+      _esimPlanCtrl,
+      _esimExpiryCtrl,
+      _esimRuleCtrl,
+      _esimLastCheckCtrl,
+      _esimCycleDaysCtrl,
+      _appNameCtrl,
+      _appAccIdCtrl,
+      _appRegionCtrl,
+      _appEmailCtrl,
+      _appPhoneCtrl,
+      _appPassCtrl,
+      _appTotpCtrl,
+      _appOauthCtrl,
+      _appSubCtrl,
+      _appRenewalCtrl,
+      _appDeviceCtrl,
+      _cusTypeCtrl,
+      _cusIdCtrl,
+      _cusSecretCtrl,
+      _cusExpiryCtrl,
+    ]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _addTag() {
+    final raw = _tagInputCtrl.text.trim();
+    if (raw.isEmpty) return;
+    if (!_tags.contains(raw)) {
+      setState(() => _tags.add(raw));
+    }
+    _tagInputCtrl.clear();
+  }
+
+  Future<void> _pickDateInto(TextEditingController target) async {
+    final initial = EsimUtils.parseDate(target.text) ?? DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2040),
+    );
+    if (picked != null) {
+      setState(() => target.text = EsimUtils.formatDate(picked));
+    }
+  }
+
+  void _parseLpa() {
+    final parsed = EsimUtils.parseLpaString(_esimLpaCtrl.text);
+    if (parsed == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(r'未识别到标准 LPA:1$SM-DP+$激活码 格式')),
+      );
+      return;
+    }
+    setState(() {
+      _esimSmdpCtrl.text = parsed.smdpAddress;
+      _esimActCtrl.text = parsed.activationCode;
+      _esimConfCtrl.text = parsed.confirmationCode;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('已从 LPA 解析 SM-DP+ 与激活码')),
+    );
+  }
+
+  void _buildLpa() {
+    final built = EsimUtils.buildLpaString(
+      smdpAddress: _esimSmdpCtrl.text,
+      activationCode: _esimActCtrl.text,
+      confirmationCode: _esimConfCtrl.text,
+    );
+    if (built.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('请先填写 SM-DP+ 地址或激活码')),
+      );
+      return;
+    }
+    setState(() => _esimLpaCtrl.text = built);
+  }
+
+  Future<void> _addCustomFieldDialog() async {
+    final labelCtrl = TextEditingController();
+    final valCtrl = TextEditingController();
+    var isSensitive = false;
+
+    final created = await showDialog<CustomField>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) => AlertDialog(
+          title: const Text('新增自定义字段'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: labelCtrl,
+                decoration: const InputDecoration(labelText: '字段名称（如：安全提问）'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: valCtrl,
+                decoration: const InputDecoration(labelText: '字段内容'),
+              ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('标记为敏感内容（默认掩码）'),
+                value: isSensitive,
+                onChanged: (v) => setDialog(() => isSensitive = v),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (labelCtrl.text.trim().isEmpty) return;
+                Navigator.of(ctx).pop(
+                  CustomField(
+                    id: _uuid.v4(),
+                    label: labelCtrl.text.trim(),
+                    value: valCtrl.text,
+                    isSensitive: isSensitive,
+                  ),
+                );
+              },
+              child: const Text('添加'),
+            ),
+          ],
+        ),
+      ),
+    );
+    labelCtrl.dispose();
+    valCtrl.dispose();
+    if (created != null) {
+      setState(() => _customFields.add(created));
+    }
+  }
+
+  Map<String, dynamic> _collectDetails() {
+    switch (_category) {
+      case AssetCategory.account:
+        return AccountDetails(
+          username: _accUserCtrl.text.trim(),
+          email: _accEmailCtrl.text.trim(),
+          phone: _accPhoneCtrl.text.trim(),
+          password: _accPassCtrl.text,
+          website: _accSiteCtrl.text.trim(),
+          totpSecret: _accTotpCtrl.text.trim(),
+          recoveryCodes: _accRecoveryCtrl.text.trim(),
+          loginMethod: _accLoginMethodCtrl.text.trim(),
+        ).toMap();
+      case AssetCategory.bankCard:
+        return BankCardDetails(
+          bankName: _cardBankCtrl.text.trim(),
+          cardholderName: _cardHolderCtrl.text.trim(),
+          cardNumber: CardUtils.digitsOnly(_cardNumberCtrl.text),
+          expiryDate: _cardExpiryCtrl.text.trim(),
+          cvv: _cardCvvCtrl.text.trim(),
+          pin: _cardPinCtrl.text.trim(),
+          cardType: _cardType,
+          network: _cardNetwork,
+          currency: _cardCurrencyCtrl.text.trim(),
+          billingAddress: _cardBillingCtrl.text.trim(),
+          statementDay: _cardStmtDayCtrl.text.trim(),
+          dueDay: _cardDueDayCtrl.text.trim(),
+          boundPhone: _cardPhoneCtrl.text.trim(),
+        ).toMap();
+      case AssetCategory.esim:
+        final lpa = _esimLpaCtrl.text.trim().isNotEmpty
+            ? _esimLpaCtrl.text.trim()
+            : EsimUtils.buildLpaString(
+                smdpAddress: _esimSmdpCtrl.text,
+                activationCode: _esimActCtrl.text,
+                confirmationCode: _esimConfCtrl.text,
+              );
+        return EsimDetails(
+          provider: _esimProviderCtrl.text.trim(),
+          phoneNumber: _esimPhoneCtrl.text.trim(),
+          region: _esimRegionCtrl.text.trim(),
+          iccid: _esimIccidCtrl.text.trim(),
+          eid: _esimEidCtrl.text.trim(),
+          smdpAddress: _esimSmdpCtrl.text.trim(),
+          activationCode: _esimActCtrl.text.trim(),
+          confirmationCode: _esimConfCtrl.text.trim(),
+          lpaString: lpa,
+          pin: _esimPinCtrl.text.trim(),
+          puk: _esimPukCtrl.text.trim(),
+          planInfo: _esimPlanCtrl.text.trim(),
+          expiryDate: _esimExpiryCtrl.text.trim(),
+          keepAliveRule: _esimRuleCtrl.text.trim(),
+          lastKeepAliveDate: _esimLastCheckCtrl.text.trim(),
+          keepAliveCycleDays:
+              int.tryParse(_esimCycleDaysCtrl.text.trim()) ?? 180,
+          status: _esimStatus,
+        ).toMap();
+      case AssetCategory.appIdentity:
+        return AppIdentityDetails(
+          appName: _appNameCtrl.text.trim(),
+          accountId: _appAccIdCtrl.text.trim(),
+          region: _appRegionCtrl.text.trim(),
+          email: _appEmailCtrl.text.trim(),
+          phone: _appPhoneCtrl.text.trim(),
+          password: _appPassCtrl.text,
+          totpSecret: _appTotpCtrl.text.trim(),
+          oauthProvider: _appOauthCtrl.text.trim(),
+          subscriptionInfo: _appSubCtrl.text.trim(),
+          renewalDate: _appRenewalCtrl.text.trim(),
+          deviceNote: _appDeviceCtrl.text.trim(),
+        ).toMap();
+      case AssetCategory.custom:
+        return CustomAssetDetails(
+          assetType: _cusTypeCtrl.text.trim(),
+          identifier: _cusIdCtrl.text.trim(),
+          secret: _cusSecretCtrl.text,
+          expiryDate: _cusExpiryCtrl.text.trim(),
+        ).toMap();
+    }
+  }
+
+  Future<void> _save() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    setState(() => _saving = true);
+    try {
+      final now = DateTime.now().toUtc();
+      final itemId = widget.editingItem?.id ?? widget.controller.newId();
+      final item = VaultItem(
+        id: itemId,
+        category: _category,
+        title: _titleCtrl.text.trim(),
+        subtitle: _subtitleCtrl.text.trim(),
+        tags: _tags,
+        isFavorite: _isFavorite,
+        notes: _notesCtrl.text.trim(),
+        details: _collectDetails(),
+        customFields: _customFields,
+        createdAt: widget.editingItem?.createdAt ?? now,
+        updatedAt: now,
+      );
+
+      await widget.controller.upsertItem(item);
+      for (final pending in _pendingLinks) {
+        await widget.controller.addLink(
+          sourceId: itemId,
+          targetId: pending.targetItem.id,
+          relationType: pending.relationType,
+          customLabel: pending.customLabel,
+          note: pending.note,
+        );
+      }
+
+      if (mounted) Navigator.of(context).pop();
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isEditing = widget.editingItem != null;
+    final hasOtherItems = widget.controller.activeItems
+        .any((e) => e.id != (widget.editingItem?.id ?? ''));
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(isEditing ? '编辑资产' : '新增资产'),
+        actions: [
+          IconButton(
+            tooltip: _isFavorite ? '取消收藏' : '设为收藏',
+            onPressed: () => setState(() => _isFavorite = !_isFavorite),
+            icon: Icon(
+              _isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: FilledButton(
+              onPressed: _saving ? null : _save,
+              child: Text(_saving ? '保存中...' : '保存'),
+            ),
+          ),
+        ],
+      ),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+          children: [
+            if (!isEditing) ...[
+              const Text(
+                '资产类型',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: AssetCategory.values.map((cat) {
+                  return ChoiceChip(
+                    avatar: Icon(cat.icon, size: 16, color: cat.accentColor),
+                    label: Text(cat.shortLabel),
+                    selected: _category == cat,
+                    onSelected: (_) => setState(() => _category = cat),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 16),
+            ],
+
+            // Basic Info Card
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextFormField(
+                      controller: _titleCtrl,
+                      decoration: const InputDecoration(
+                        labelText: '资产名称 *',
+                        hintText: '例如：Google 主力邮箱 / Giffgaff 英国卡',
+                      ),
+                      validator: (v) =>
+                          (v == null || v.trim().isEmpty) ? '请输入资产名称' : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _subtitleCtrl,
+                      decoration: const InputDecoration(
+                        labelText: '副标题 / 简述（可选）',
+                        hintText: '留空将自动从核心字段提取摘要',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 14),
+
+            // Category Specific Card
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: _buildCategoryFields(),
+              ),
+            ),
+
+            const SizedBox(height: 14),
+
+            // Tags, Custom Fields & Notes
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      '标签、自定义字段与备注',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _tagInputCtrl,
+                            onSubmitted: (_) => _addTag(),
+                            decoration: const InputDecoration(
+                              labelText: '添加标签',
+                              hintText: '输入标签按回车，如：海外、主力',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton.tonal(
+                          onPressed: _addTag,
+                          child: const Text('添加'),
+                        ),
+                      ],
+                    ),
+                    if (_tags.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: _tags
+                            .map((t) => InputChip(
+                                  label: Text('#$t'),
+                                  onDeleted: () =>
+                                      setState(() => _tags.remove(t)),
+                                ))
+                            .toList(),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            '自定义字段',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        TextButton.icon(
+                          onPressed: _addCustomFieldDialog,
+                          icon: const Icon(Icons.add_rounded, size: 18),
+                          label: const Text('添加字段'),
+                        ),
+                      ],
+                    ),
+                    ..._customFields.map(
+                      (cf) => ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(cf.label),
+                        subtitle: Text(
+                          cf.isSensitive ? '••••••（敏感字段）' : cf.value,
+                        ),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.delete_outline_rounded,
+                              size: 18),
+                          onPressed: () => setState(
+                            () => _customFields.removeWhere((e) => e.id == cf.id),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: _notesCtrl,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        labelText: '备注',
+                        hintText: '记录保号注意点、实名信息说明或使用提示...',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            if (hasOtherItems) ...[
+              const SizedBox(height: 14),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              '立即建立资产关联（可选）',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14.5,
+                              ),
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: () async {
+                              final picked = await showLinkPickerDialog(
+                                context,
+                                controller: widget.controller,
+                                sourceItemId: widget.editingItem?.id ?? '',
+                                sourceTitle: _titleCtrl.text.trim(),
+                              );
+                              if (picked != null) {
+                                setState(() => _pendingLinks.add(picked));
+                              }
+                            },
+                            icon: const Icon(Icons.add_link_rounded, size: 18),
+                            label: const Text('选择关联'),
+                          ),
+                        ],
+                      ),
+                      if (_pendingLinks.isEmpty)
+                        const Text(
+                          '可在保存时直接绑定手机 eSIM、银行卡或授权邮箱。',
+                          style: TextStyle(fontSize: 12.5),
+                        )
+                      else
+                        ..._pendingLinks.asMap().entries.map((entry) {
+                          final idx = entry.key;
+                          final p = entry.value;
+                          final label = p.customLabel.isNotEmpty
+                              ? p.customLabel
+                              : p.relationType.forwardLabel;
+                          return ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(p.targetItem.category.icon,
+                                color: p.targetItem.category.accentColor),
+                            title: Text('${p.targetItem.title} ($label)'),
+                            subtitle:
+                                p.note.isEmpty ? null : Text(p.note),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.close_rounded, size: 18),
+                              onPressed: () =>
+                                  setState(() => _pendingLinks.removeAt(idx)),
+                            ),
+                          );
+                        }),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCategoryFields() {
+    switch (_category) {
+      case AssetCategory.account:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('账号与安全字段',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _accUserCtrl,
+              decoration: const InputDecoration(labelText: '用户名 / ID'),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _accEmailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(labelText: '绑定邮箱'),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _accPhoneCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: '绑定手机号'),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _accPassCtrl,
+              decoration: InputDecoration(
+                labelText: '密码',
+                suffixIcon: IconButton(
+                  tooltip: '生成强密码',
+                  onPressed: () async {
+                    final generated = await showPasswordGeneratorSheet(context);
+                    if (generated != null) {
+                      setState(() => _accPassCtrl.text = generated);
+                    }
+                  },
+                  icon: const Icon(Icons.auto_fix_high_rounded),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _accSiteCtrl,
+              decoration: const InputDecoration(labelText: '登录网址 (URL)'),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _accLoginMethodCtrl,
+              decoration: const InputDecoration(
+                  labelText: '登录方式（如：密码+TOTP / Passkey）'),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _accTotpCtrl,
+              decoration: const InputDecoration(
+                labelText: '2FA TOTP 密钥 / otpauth:// 链接',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _accRecoveryCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(labelText: '恢复备用码'),
+            ),
+          ],
+        );
+
+      case AssetCategory.bankCard:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('银行卡信息',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _cardBankCtrl,
+              decoration: const InputDecoration(labelText: '发卡行 / 机构名称'),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _cardNumberCtrl,
+              keyboardType: TextInputType.number,
+              onChanged: (v) {
+                final detected = CardUtils.detectNetwork(v);
+                if (detected != '其他') {
+                  setState(() => _cardNetwork = detected);
+                }
+              },
+              decoration: InputDecoration(
+                labelText: '卡号',
+                helperText: _cardNumberCtrl.text.trim().length >= 12
+                    ? (CardUtils.isValidLuhn(_cardNumberCtrl.text)
+                        ? 'Luhn 校验通过 · 识别为 $_cardNetwork'
+                        : '提示：卡号未通过 Luhn 校验（若是虚拟卡号可忽略）')
+                    : null,
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _cardHolderCtrl,
+              decoration: const InputDecoration(labelText: '持卡人姓名'),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _cardExpiryCtrl,
+                    decoration: const InputDecoration(
+                      labelText: '有效期 (MM/YY)',
+                      hintText: '09/28',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextFormField(
+                    controller: _cardCvvCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'CVV / CVC'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _cardType,
+                    decoration: const InputDecoration(labelText: '卡类型'),
+                    items: const ['借记卡', '信用卡', '虚拟卡', '预付卡']
+                        .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                        .toList(),
+                    onChanged: (v) =>
+                        setState(() => _cardType = v ?? '借记卡'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _cardNetwork,
+                    decoration: const InputDecoration(labelText: '卡组织'),
+                    items: const [
+                      'Visa',
+                      'Mastercard',
+                      'UnionPay 银联',
+                      'Amex',
+                      'JCB',
+                      'Discover',
+                      '其他',
+                    ]
+                        .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                        .toList(),
+                    onChanged: (v) =>
+                        setState(() => _cardNetwork = v ?? 'Visa'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _cardCurrencyCtrl,
+                    decoration: const InputDecoration(labelText: '币种 (如 USD)'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextFormField(
+                    controller: _cardPinCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: '取现/交易 PIN'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _cardStmtDayCtrl,
+                    decoration: const InputDecoration(labelText: '账单日'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextFormField(
+                    controller: _cardDueDayCtrl,
+                    decoration: const InputDecoration(labelText: '还款日'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _cardPhoneCtrl,
+              decoration: const InputDecoration(labelText: '银行预留手机号'),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _cardBillingCtrl,
+              decoration: const InputDecoration(labelText: '账单地址 (Billing Address)'),
+            ),
+          ],
+        );
+
+      case AssetCategory.esim:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('虚拟 eSIM 与保号信息',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _esimProviderCtrl,
+                    decoration: const InputDecoration(labelText: '运营商名称'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _esimStatus,
+                    decoration: const InputDecoration(labelText: '状态'),
+                    items: const ['使用中', '待激活', '停机保号', '已失效']
+                        .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                        .toList(),
+                    onChanged: (v) => setState(() => _esimStatus = v ?? '使用中'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _esimPhoneCtrl,
+                    decoration: const InputDecoration(labelText: '手机号码'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextFormField(
+                    controller: _esimRegionCtrl,
+                    decoration: const InputDecoration(labelText: '国家 / 地区'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _esimIccidCtrl,
+              decoration: const InputDecoration(labelText: 'ICCID'),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _esimEidCtrl,
+              decoration: const InputDecoration(labelText: 'EID（所属设备）'),
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _esimLpaCtrl,
+              decoration: const InputDecoration(
+                labelText: 'LPA 字符串 (LPA:1\$SM-DP+\$激活码)',
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _parseLpa,
+                  icon: const Icon(Icons.call_split_rounded, size: 17),
+                  label: const Text('解析 LPA 填充下方'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _buildLpa,
+                  icon: const Icon(Icons.merge_rounded, size: 17),
+                  label: const Text('合成 LPA 字符串'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _esimSmdpCtrl,
+              decoration: const InputDecoration(labelText: 'SM-DP+ 服务器地址'),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _esimActCtrl,
+              decoration: const InputDecoration(labelText: '激活码 (Matching ID)'),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _esimConfCtrl,
+              decoration: const InputDecoration(labelText: '确认码（可选）'),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _esimPinCtrl,
+                    decoration: const InputDecoration(labelText: 'PIN 码'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextFormField(
+                    controller: _esimPukCtrl,
+                    decoration: const InputDecoration(labelText: 'PUK 码'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _esimPlanCtrl,
+              decoration: const InputDecoration(labelText: '套餐与资费说明'),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _esimRuleCtrl,
+              decoration: const InputDecoration(
+                labelText: '保号规则（如：每180天发一条短信）',
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _esimExpiryCtrl,
+                    decoration: InputDecoration(
+                      labelText: '保号截止日期 (YYYY-MM-DD)',
+                      suffixIcon: IconButton(
+                        onPressed: () => _pickDateInto(_esimExpiryCtrl),
+                        icon: const Icon(Icons.calendar_today_rounded, size: 18),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                SizedBox(
+                  width: 120,
+                  child: TextFormField(
+                    controller: _esimCycleDaysCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: '保号周期(天)'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _esimLastCheckCtrl,
+              decoration: InputDecoration(
+                labelText: '上次保号日期 (YYYY-MM-DD)',
+                suffixIcon: IconButton(
+                  onPressed: () => _pickDateInto(_esimLastCheckCtrl),
+                  icon: const Icon(Icons.calendar_today_rounded, size: 18),
+                ),
+              ),
+            ),
+          ],
+        );
+
+      case AssetCategory.appIdentity:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('应用与服务账号信息',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _appNameCtrl,
+                    decoration: const InputDecoration(labelText: '应用 / 平台名称'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextFormField(
+                    controller: _appRegionCtrl,
+                    decoration: const InputDecoration(labelText: '区域 / 区服'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _appAccIdCtrl,
+              decoration: const InputDecoration(labelText: '应用账号 / Handle'),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _appEmailCtrl,
+              decoration: const InputDecoration(labelText: '绑定邮箱'),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _appPhoneCtrl,
+              decoration: const InputDecoration(labelText: '绑定手机号'),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _appPassCtrl,
+              decoration: InputDecoration(
+                labelText: '密码（若使用第三方授权可留空）',
+                suffixIcon: IconButton(
+                  tooltip: '生成强密码',
+                  onPressed: () async {
+                    final generated = await showPasswordGeneratorSheet(context);
+                    if (generated != null) {
+                      setState(() => _appPassCtrl.text = generated);
+                    }
+                  },
+                  icon: const Icon(Icons.auto_fix_high_rounded),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _appTotpCtrl,
+              decoration: const InputDecoration(
+                labelText: '2FA TOTP 密钥 / otpauth:// 链接',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _appOauthCtrl,
+              decoration: const InputDecoration(
+                labelText: '第三方登录方式（如：Google / Apple 登录）',
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _appSubCtrl,
+                    decoration: const InputDecoration(labelText: '会员订阅方案'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextFormField(
+                    controller: _appRenewalCtrl,
+                    decoration: const InputDecoration(labelText: '续费日期'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _appDeviceCtrl,
+              decoration: const InputDecoration(labelText: '登录设备备注'),
+            ),
+          ],
+        );
+
+      case AssetCategory.custom:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('自定义资产字段',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _cusTypeCtrl,
+              decoration:
+                  const InputDecoration(labelText: '资产类型（如：服务器 / 密钥 / 证件）'),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _cusIdCtrl,
+              decoration: const InputDecoration(labelText: '标识 / IP / 编号'),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _cusSecretCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(labelText: '密钥 / Token / 敏感内容'),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _cusExpiryCtrl,
+              decoration: const InputDecoration(labelText: '到期时间（可选）'),
+            ),
+          ],
+        );
+    }
+  }
+}
