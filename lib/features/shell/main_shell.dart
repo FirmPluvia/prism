@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/state/vault_controller.dart';
-import '../../widgets/prism_logo.dart';
 import '../graph/graph_screen.dart';
 import '../settings/settings_screen.dart';
 import '../tools/tools_screen.dart';
@@ -20,7 +19,7 @@ class _MainShellState extends State<MainShell> {
   int _selectedIndex = 0;
   String? _graphFocusItemId;
 
-  static const _titles = ['资产库', '关联图谱', '安全工具', '同步与设置'];
+  static const _titles = ['资产库', '关联图谱', '安全工具', '设置'];
 
   void _openGraphFocused(String itemId) {
     setState(() {
@@ -34,7 +33,7 @@ class _MainShellState extends State<MainShell> {
       setState(() => _selectedIndex = 3);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请先配置 WebDAV 服务器信息')),
+        const SnackBar(content: Text('请先完善 WebDAV 服务器配置')),
       );
       return;
     }
@@ -60,6 +59,7 @@ class _MainShellState extends State<MainShell> {
     final isWide = width >= 840;
     final alertCount =
         ctrl.expiringEsims.length + ctrl.expiringBankCards.length;
+    final scheme = Theme.of(context).colorScheme;
 
     final pages = [
       VaultHomeScreen(
@@ -74,21 +74,17 @@ class _MainShellState extends State<MainShell> {
       SettingsScreen(controller: ctrl),
     ];
 
+    // Minimalist AppBar without top-left app icon
     final appBar = AppBar(
-      titleSpacing: isWide ? 20 : 12,
-      title: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const PrismLogo(size: 30),
-          const SizedBox(width: 10),
-          Flexible(
-            child: Text(
-              isWide ? '棱镜 · ${_titles[_selectedIndex]}' : _titles[_selectedIndex],
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
-            ),
-          ),
-        ],
+      titleSpacing: isWide ? 24 : 18,
+      title: Text(
+        _titles[_selectedIndex],
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          fontWeight: FontWeight.w700,
+          fontSize: 20,
+          letterSpacing: -0.3,
+        ),
       ),
       actions: [
         IconButton(
@@ -100,29 +96,30 @@ class _MainShellState extends State<MainShell> {
                 : Icons.visibility_outlined,
           ),
         ),
-        IconButton(
-          tooltip: 'WebDAV 同步',
-          onPressed: ctrl.syncPhase == SyncPhase.syncing
-              ? null
-              : _handleSyncPress,
-          icon: ctrl.syncPhase == SyncPhase.syncing
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Icon(
-                  ctrl.webDavConfig.isConfigured
-                      ? Icons.cloud_sync_outlined
-                      : Icons.cloud_off_outlined,
-                ),
-        ),
+        if (ctrl.webDavConfig.enabled)
+          IconButton(
+            tooltip: 'WebDAV 同步',
+            onPressed: ctrl.syncPhase == SyncPhase.syncing
+                ? null
+                : _handleSyncPress,
+            icon: ctrl.syncPhase == SyncPhase.syncing
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Icon(
+                    ctrl.webDavConfig.isConfigured
+                        ? Icons.cloud_sync_outlined
+                        : Icons.cloud_queue_rounded,
+                  ),
+          ),
         IconButton(
           tooltip: '立即锁定保险库',
           onPressed: ctrl.lock,
           icon: const Icon(Icons.lock_outline_rounded),
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: 6),
       ],
     );
 
@@ -162,11 +159,11 @@ class _MainShellState extends State<MainShell> {
                 const NavigationRailDestination(
                   icon: Icon(Icons.tune_outlined),
                   selectedIcon: Icon(Icons.tune_rounded),
-                  label: Text('同步设置'),
+                  label: Text('设置'),
                 ),
               ],
             ),
-            const VerticalDivider(width: 1),
+            VerticalDivider(width: 1, color: scheme.outline),
             Expanded(child: pages[_selectedIndex]),
           ],
         ),
@@ -176,39 +173,44 @@ class _MainShellState extends State<MainShell> {
     return Scaffold(
       appBar: appBar,
       body: pages[_selectedIndex],
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: (i) => setState(() => _selectedIndex = i),
-        destinations: [
-          const NavigationDestination(
-            icon: Icon(Icons.shield_outlined),
-            selectedIcon: Icon(Icons.shield_rounded),
-            label: '资产库',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.hub_outlined),
-            selectedIcon: Icon(Icons.hub_rounded),
-            label: '图谱',
-          ),
-          NavigationDestination(
-            icon: Badge(
-              isLabelVisible: alertCount > 0,
-              label: Text('$alertCount'),
-              child: const Icon(Icons.health_and_safety_outlined),
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: scheme.outline, width: 1)),
+        ),
+        child: NavigationBar(
+          selectedIndex: _selectedIndex,
+          onDestinationSelected: (i) => setState(() => _selectedIndex = i),
+          destinations: [
+            const NavigationDestination(
+              icon: Icon(Icons.shield_outlined),
+              selectedIcon: Icon(Icons.shield_rounded),
+              label: '资产库',
             ),
-            selectedIcon: Badge(
-              isLabelVisible: alertCount > 0,
-              label: Text('$alertCount'),
-              child: const Icon(Icons.health_and_safety_rounded),
+            const NavigationDestination(
+              icon: Icon(Icons.hub_outlined),
+              selectedIcon: Icon(Icons.hub_rounded),
+              label: '图谱',
             ),
-            label: '安全工具',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.tune_outlined),
-            selectedIcon: Icon(Icons.tune_rounded),
-            label: '设置',
-          ),
-        ],
+            NavigationDestination(
+              icon: Badge(
+                isLabelVisible: alertCount > 0,
+                label: Text('$alertCount'),
+                child: const Icon(Icons.health_and_safety_outlined),
+              ),
+              selectedIcon: Badge(
+                isLabelVisible: alertCount > 0,
+                label: Text('$alertCount'),
+                child: const Icon(Icons.health_and_safety_rounded),
+              ),
+              label: '安全工具',
+            ),
+            const NavigationDestination(
+              icon: Icon(Icons.tune_outlined),
+              selectedIcon: Icon(Icons.tune_rounded),
+              label: '设置',
+            ),
+          ],
+        ),
       ),
     );
   }

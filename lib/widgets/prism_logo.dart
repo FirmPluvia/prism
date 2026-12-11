@@ -26,112 +26,70 @@ class _PrismLogoPainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
     final cx = w * 0.5;
-    final cy = h * 0.52;
+    final cy = h * 0.53;
 
-    // Background badge
+    // Crisp minimalist white-pearl squircle
     final bgRect = RRect.fromRectAndRadius(
       Offset.zero & size,
       Radius.circular(w * 0.24),
     );
     final bgPaint = Paint()
       ..shader = const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xFF141B2B), Color(0xFF0B0E14)],
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xFFFFFFFF), Color(0xFFF1F5F9)],
       ).createShader(Offset.zero & size);
     canvas.drawRRect(bgRect, bgPaint);
 
     final borderPaint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = (w * 0.025).clamp(1.0, 2.5)
-      ..color = const Color(0xFF334155);
+      ..strokeWidth = (w * 0.02).clamp(1.0, 2.0)
+      ..color = const Color(0xFFE2E8F0);
     canvas.drawRRect(bgRect, borderPaint);
 
-    // Subtle spectral glow
-    final glowPaint = Paint()
-      ..color = const Color(0xFF22D3EE).withValues(alpha: 0.16)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, w * 0.14);
-    canvas.drawCircle(Offset(cx, cy), w * 0.24, glowPaint);
+    // Clean geometric faceted prism mark (no messy neon clutter)
+    final top = Offset(cx, cy - h * 0.29);
+    final left = Offset(cx - w * 0.27, cy + h * 0.22);
+    final right = Offset(cx + w * 0.27, cy + h * 0.22);
+    final inner = Offset(cx, cy + h * 0.06);
 
-    // Prism vertices
-    final top = Offset(cx, cy - h * 0.28);
-    final left = Offset(cx - w * 0.28, cy + h * 0.22);
-    final right = Offset(cx + w * 0.28, cy + h * 0.22);
-    final centerLow = Offset(cx, cy + h * 0.08);
-
-    // Left facet
+    // Left facet — modern cobalt blue
     canvas.drawPath(
       Path()
         ..moveTo(top.dx, top.dy)
         ..lineTo(left.dx, left.dy)
-        ..lineTo(centerLow.dx, centerLow.dy)
+        ..lineTo(inner.dx, inner.dy)
         ..close(),
-      Paint()..color = const Color(0xFF6366F1).withValues(alpha: 0.88),
+      Paint()..color = const Color(0xFF2563EB),
     );
 
-    // Right facet
+    // Right facet — crisp sky cyan
     canvas.drawPath(
       Path()
         ..moveTo(top.dx, top.dy)
         ..lineTo(right.dx, right.dy)
-        ..lineTo(centerLow.dx, centerLow.dy)
+        ..lineTo(inner.dx, inner.dy)
         ..close(),
-      Paint()..color = const Color(0xFF22D3EE).withValues(alpha: 0.88),
+      Paint()..color = const Color(0xFF06B6D4),
     );
 
-    // Bottom facet
+    // Bottom facet — soft slate indigo
     canvas.drawPath(
       Path()
         ..moveTo(left.dx, left.dy)
         ..lineTo(right.dx, right.dy)
-        ..lineTo(centerLow.dx, centerLow.dy)
+        ..lineTo(inner.dx, inner.dy)
         ..close(),
-      Paint()..color = const Color(0xFF28355E),
+      Paint()..color = const Color(0xFF1E3A8A),
     );
 
-    // Incoming beam
-    final beamStroke = (w * 0.032).clamp(1.2, 3.0);
-    canvas.drawLine(
-      Offset(w * 0.09, cy + h * 0.04),
-      Offset(cx - w * 0.12, cy - h * 0.02),
-      Paint()
-        ..color = Colors.white.withValues(alpha: 0.9)
-        ..strokeWidth = beamStroke
-        ..strokeCap = StrokeCap.round,
-    );
-
-    // Refracted rays
-    final rayColors = [
-      const Color(0xFF22D3EE),
-      const Color(0xFF818CF8),
-      const Color(0xFFF472B6),
-    ];
-    final rayOffsets = [-0.10, 0.0, 0.10];
-    for (var i = 0; i < 3; i++) {
-      canvas.drawLine(
-        Offset(cx + w * 0.12, cy - h * 0.01),
-        Offset(w * 0.91, cy + h * rayOffsets[i]),
-        Paint()
-          ..color = rayColors[i].withValues(alpha: 0.9)
-          ..strokeWidth = beamStroke * 0.9
-          ..strokeCap = StrokeCap.round,
-      );
-    }
-
-    // Crisp outer edges
-    final edgePaint = Paint()
+    // Subtle crisp inner highlight line
+    final highlight = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = (w * 0.024).clamp(1.0, 2.2)
-      ..strokeJoin = StrokeJoin.round
-      ..color = Colors.white.withValues(alpha: 0.88);
-    canvas.drawPath(
-      Path()
-        ..moveTo(top.dx, top.dy)
-        ..lineTo(right.dx, right.dy)
-        ..lineTo(left.dx, left.dy)
-        ..close(),
-      edgePaint,
-    );
+      ..strokeWidth = (w * 0.018).clamp(1.0, 2.0)
+      ..strokeCap = StrokeCap.round
+      ..color = Colors.white.withValues(alpha: 0.72);
+    canvas.drawLine(top, inner, highlight);
   }
 
   @override

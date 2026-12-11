@@ -51,6 +51,7 @@ enum WebDavPreset {
 }
 
 class WebDavConfig {
+  final bool enabled;
   final WebDavPreset preset;
   final String serverUrl;
   final String username;
@@ -62,6 +63,7 @@ class WebDavConfig {
   final String lastSyncMessage;
 
   const WebDavConfig({
+    this.enabled = false,
     this.preset = WebDavPreset.jianguoyun,
     this.serverUrl = 'https://dav.jianguoyun.com/dav/',
     this.username = '',
@@ -77,6 +79,8 @@ class WebDavConfig {
       serverUrl.trim().isNotEmpty &&
       username.trim().isNotEmpty &&
       password.isNotEmpty;
+
+  bool get isSyncEnabled => enabled && isConfigured;
 
   String get normalizedBaseUrl {
     final trimmed = serverUrl.trim();
@@ -111,6 +115,7 @@ class WebDavConfig {
   }
 
   WebDavConfig copyWith({
+    bool? enabled,
     WebDavPreset? preset,
     String? serverUrl,
     String? username,
@@ -122,6 +127,7 @@ class WebDavConfig {
     String? lastSyncMessage,
   }) {
     return WebDavConfig(
+      enabled: enabled ?? this.enabled,
       preset: preset ?? this.preset,
       serverUrl: serverUrl ?? this.serverUrl,
       username: username ?? this.username,
@@ -135,6 +141,7 @@ class WebDavConfig {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
+        'enabled': enabled,
         'preset': preset.id,
         'serverUrl': serverUrl,
         'username': username,
@@ -147,11 +154,18 @@ class WebDavConfig {
       };
 
   factory WebDavConfig.fromJson(Map<String, dynamic> json) {
+    final serverUrl =
+        json['serverUrl'] as String? ?? 'https://dav.jianguoyun.com/dav/';
+    final username = json['username'] as String? ?? '';
+    final password = json['password'] as String? ?? '';
+    final hasLegacyCredentials =
+        serverUrl.trim().isNotEmpty && username.trim().isNotEmpty && password.isNotEmpty;
     return WebDavConfig(
+      enabled: json['enabled'] as bool? ?? hasLegacyCredentials,
       preset: WebDavPreset.fromId(json['preset'] as String?),
-      serverUrl: json['serverUrl'] as String? ?? 'https://dav.jianguoyun.com/dav/',
-      username: json['username'] as String? ?? '',
-      password: json['password'] as String? ?? '',
+      serverUrl: serverUrl,
+      username: username,
+      password: password,
       remoteDirectory: json['remoteDirectory'] as String? ?? 'PrismVault',
       remoteFileName: json['remoteFileName'] as String? ?? 'vault.prism',
       autoSyncOnSave: json['autoSyncOnSave'] as bool? ?? false,

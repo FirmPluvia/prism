@@ -41,24 +41,19 @@ class _BankCardVisualState extends State<BankCardVisual> {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(20),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color(0xFF1F2942),
-            Color(0xFF13192B),
-            Color(0xFF1E1B3A),
+            Color(0xFF1E293B),
+            Color(0xFF0F172A),
           ],
-        ),
-        border: Border.all(
-          color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
-          width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF000000).withValues(alpha: 0.28),
-            blurRadius: 18,
+            color: const Color(0xFF0F172A).withValues(alpha: 0.14),
+            blurRadius: 20,
             offset: const Offset(0, 8),
           ),
         ],
@@ -78,7 +73,7 @@ class _BankCardVisualState extends State<BankCardVisual> {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 16,
+                        fontSize: 16.5,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -88,7 +83,7 @@ class _BankCardVisualState extends State<BankCardVisual> {
                           .where((e) => e.isNotEmpty)
                           .join(' · '),
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.72),
+                        color: Colors.white.withValues(alpha: 0.68),
                         fontSize: 12,
                       ),
                     ),
@@ -99,18 +94,15 @@ class _BankCardVisualState extends State<BankCardVisual> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF59E0B).withValues(alpha: 0.18),
+                  color: Colors.white.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: const Color(0xFFF59E0B).withValues(alpha: 0.45),
-                  ),
                 ),
                 child: Text(
                   detectedNetwork,
                   style: const TextStyle(
-                    color: Color(0xFFFBBF24),
+                    color: Colors.white,
                     fontSize: 12,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -212,7 +204,7 @@ class _CardMeta extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.6),
+            color: Colors.white.withValues(alpha: 0.58),
             fontSize: 11,
           ),
         ),

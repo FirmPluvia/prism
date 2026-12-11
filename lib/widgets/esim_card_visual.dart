@@ -33,11 +33,11 @@ class EsimCardVisual extends StatelessWidget {
       case KeepAliveStatus.urgent:
         badgeColor = PrismColors.amberAccent;
       case KeepAliveStatus.upcoming:
-        badgeColor = const Color(0xFF38BDF8);
+        badgeColor = const Color(0xFF0284C7);
       case KeepAliveStatus.healthy:
         badgeColor = PrismColors.emeraldAccent;
       case KeepAliveStatus.none:
-        badgeColor = const Color(0xFF94A3B8);
+        badgeColor = const Color(0xFF64748B);
     }
 
     String countdownText;
@@ -63,20 +63,22 @@ class EsimCardVisual extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(20),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color(0xFF0E2936),
-            Color(0xFF111A2B),
-            Color(0xFF181D36),
+            Color(0xFF0F766E),
+            Color(0xFF1E3A8A),
           ],
         ),
-        border: Border.all(
-          color: PrismColors.cyanAccent.withValues(alpha: 0.38),
-          width: 1.2,
-        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF1E3A8A).withValues(alpha: 0.16),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -86,12 +88,12 @@ class EsimCardVisual extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(9),
                 decoration: BoxDecoration(
-                  color: PrismColors.cyanAccent.withValues(alpha: 0.16),
+                  color: Colors.white.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
                   Icons.sim_card_rounded,
-                  color: PrismColors.cyanAccent,
+                  color: Colors.white,
                   size: 22,
                 ),
               ),
@@ -106,7 +108,7 @@ class EsimCardVisual extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 16,
+                        fontSize: 16.5,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -116,7 +118,7 @@ class EsimCardVisual extends StatelessWidget {
                           .where((e) => e.isNotEmpty)
                           .join(' · '),
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.72),
+                        color: Colors.white.withValues(alpha: 0.76),
                         fontSize: 12,
                       ),
                     ),
@@ -127,9 +129,8 @@ class EsimCardVisual extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: badgeColor.withValues(alpha: 0.18),
+                  color: Colors.white.withValues(alpha: 0.94),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: badgeColor.withValues(alpha: 0.5)),
                 ),
                 child: Text(
                   countdownText,
@@ -167,7 +168,7 @@ class EsimCardVisual extends StatelessWidget {
             Text(
               esim.planInfo,
               style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.78),
+                color: Colors.white.withValues(alpha: 0.82),
                 fontSize: 12.5,
               ),
             ),
@@ -178,7 +179,7 @@ class EsimCardVisual extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.25),
+                color: Colors.white.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
@@ -187,7 +188,7 @@ class EsimCardVisual extends StatelessWidget {
                   if (esim.keepAliveRule.isNotEmpty) '规则：${esim.keepAliveRule}',
                 ].join('  |  '),
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.85),
+                  color: Colors.white.withValues(alpha: 0.92),
                   fontSize: 12,
                 ),
               ),
@@ -200,8 +201,12 @@ class EsimCardVisual extends StatelessWidget {
               runSpacing: 8,
               children: [
                 if (lpa.isNotEmpty && onShowQr != null)
-                  FilledButton.tonalIcon(
+                  FilledButton.icon(
                     onPressed: onShowQr,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: const Color(0xFF0F172A),
+                    ),
                     icon: const Icon(Icons.qr_code_2_rounded, size: 18),
                     label: const Text('显示 LPA 二维码'),
                   ),
@@ -209,9 +214,9 @@ class EsimCardVisual extends StatelessWidget {
                   OutlinedButton.icon(
                     onPressed: onCheckInKeepAlive,
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: PrismColors.cyanAccent,
+                      foregroundColor: Colors.white,
                       side: BorderSide(
-                        color: PrismColors.cyanAccent.withValues(alpha: 0.55),
+                        color: Colors.white.withValues(alpha: 0.55),
                       ),
                     ),
                     icon: const Icon(Icons.check_circle_outline_rounded,

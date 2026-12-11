@@ -7,6 +7,8 @@ import '../../core/models/vault_item.dart';
 import '../../core/state/vault_controller.dart';
 import '../../core/utils/card_utils.dart';
 import '../../core/utils/esim_utils.dart';
+import '../../widgets/app_icon_picker_sheet.dart';
+import '../../widgets/asset_avatar.dart';
 import '../../widgets/password_generator_sheet.dart';
 import 'link_picker_dialog.dart';
 
@@ -35,6 +37,9 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
   late List<String> _tags;
   late List<CustomField> _customFields;
   final List<LinkPickerResult> _pendingLinks = [];
+  String? _customIconBase64;
+  String? _customIconPackage;
+  String? _customIconLabel;
 
   // Common controllers
   late TextEditingController _titleCtrl;
@@ -116,6 +121,9 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
     _isFavorite = item?.isFavorite ?? false;
     _tags = List<String>.from(item?.tags ?? const []);
     _customFields = List<CustomField>.from(item?.customFields ?? const []);
+    _customIconBase64 = item?.customIconBase64;
+    _customIconPackage = item?.customIconPackage;
+    _customIconLabel = item?.customIconLabel;
 
     _titleCtrl = TextEditingController(text: item?.title ?? '');
     _subtitleCtrl = TextEditingController(text: item?.subtitle ?? '');
@@ -463,6 +471,9 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
         notes: _notesCtrl.text.trim(),
         details: _collectDetails(),
         customFields: _customFields,
+        customIconBase64: _customIconBase64,
+        customIconPackage: _customIconPackage,
+        customIconLabel: _customIconLabel,
         createdAt: widget.editingItem?.createdAt ?? now,
         updatedAt: now,
       );
@@ -484,11 +495,42 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
     }
   }
 
+  Future<void> _pickAppIcon() async {
+    final result = await showAppIconPickerSheet(
+      context,
+      hasCustomIcon: _customIconBase64 != null,
+    );
+    if (result == null || !mounted) return;
+
+    setState(() {
+      if (result.cleared) {
+        _customIconBase64 = null;
+        _customIconPackage = null;
+        _customIconLabel = null;
+      } else {
+        _customIconBase64 = result.iconBase64;
+        _customIconPackage = result.packageName;
+        _customIconLabel = result.appName;
+        final appName = result.appName?.trim() ?? '';
+        if (appName.isNotEmpty) {
+          if (_titleCtrl.text.trim().isEmpty) {
+            _titleCtrl.text = appName;
+          }
+          if (_category == AssetCategory.appIdentity &&
+              _appNameCtrl.text.trim().isEmpty) {
+            _appNameCtrl.text = appName;
+          }
+        }
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final isEditing = widget.editingItem != null;
     final hasOtherItems = widget.controller.activeItems
         .any((e) => e.id != (widget.editingItem?.id ?? ''));
+    final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
@@ -543,6 +585,59 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Row(
+                      children: [
+                        AssetAvatar.raw(
+                          category: _category,
+                          customIconBase64: _customIconBase64,
+                          size: 52,
+                          borderRadius: 14,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _customIconLabel ?? '${_category.shortLabel}默认图标',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _customIconPackage ?? '可选择本机已安装应用图标',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        FilledButton.tonalIcon(
+                          onPressed: _pickAppIcon,
+                          icon: const Icon(Icons.apps_rounded, size: 17),
+                          label: const Text('选择应用图标'),
+                        ),
+                        if (_customIconBase64 != null)
+                          IconButton(
+                            tooltip: '恢复默认分类图标',
+                            onPressed: () => setState(() {
+                              _customIconBase64 = null;
+                              _customIconPackage = null;
+                              _customIconLabel = null;
+                            }),
+                            icon: const Icon(Icons.restart_alt_rounded),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
                     TextFormField(
                       controller: _titleCtrl,
                       decoration: const InputDecoration(

@@ -22,6 +22,7 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  late bool _webDavEnabled;
   late WebDavPreset _preset;
   late TextEditingController _urlCtrl;
   late TextEditingController _userCtrl;
@@ -38,6 +39,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void initState() {
     super.initState();
     final cfg = widget.controller.webDavConfig;
+    _webDavEnabled = cfg.enabled;
     _preset = cfg.preset;
     _urlCtrl = TextEditingController(text: cfg.serverUrl);
     _userCtrl = TextEditingController(text: cfg.username);
@@ -57,8 +59,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.dispose();
   }
 
-  WebDavConfig _buildConfigFromInputs() {
+  WebDavConfig _buildConfigFromInputs({bool? enabledOverride}) {
     return widget.controller.webDavConfig.copyWith(
+      enabled: enabledOverride ?? _webDavEnabled,
       preset: _preset,
       serverUrl: _urlCtrl.text.trim(),
       username: _userCtrl.text.trim(),
@@ -69,6 +72,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           : _fileCtrl.text.trim(),
       autoSyncOnSave: _autoSync,
     );
+  }
+
+  Future<void> _toggleWebDav(bool value) async {
+    setState(() => _webDavEnabled = value);
+    final cfg = _buildConfigFromInputs(enabledOverride: value);
+    await widget.controller.saveWebDavConfig(cfg);
   }
 
   Future<void> _saveWebDavConfig() async {
@@ -360,178 +369,246 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
       children: [
-        // WebDAV Sync Card
+        // WebDAV Sync Card (collapsed & off by default)
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
-                  children: [
-                    Icon(Icons.cloud_sync_rounded,
-                        color: PrismColors.cyanAccent, size: 22),
-                    SizedBox(width: 8),
-                    Text(
-                      'WebDAV 端到端加密同步',
-                      style:
-                          TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '保险库始终先在本地使用 AES-256-GCM 加密，仅密文文件 vault.prism 会上传至 WebDAV 服务器。',
-                  style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: WebDavPreset.values.map((p) {
-                    return ChoiceChip(
-                      label: Text(p.label),
-                      selected: _preset == p,
-                      onSelected: (_) => setState(() {
-                        _preset = p;
-                        _urlCtrl.text = p.defaultServerUrl;
-                        if (_dirCtrl.text.trim().isEmpty) {
-                          _dirCtrl.text = p.defaultDirectory;
-                        }
-                      }),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  _preset.helperTip,
-                  style: TextStyle(fontSize: 12, color: scheme.secondary),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _urlCtrl,
-                  decoration: const InputDecoration(labelText: 'WebDAV 服务器地址'),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _userCtrl,
-                        decoration: const InputDecoration(labelText: '用户名 / 邮箱'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: _passCtrl,
-                        obscureText: _obscureDavPass,
-                        decoration: InputDecoration(
-                          labelText: '应用密码',
-                          suffixIcon: IconButton(
-                            onPressed: () => setState(
-                                () => _obscureDavPass = !_obscureDavPass),
-                            icon: Icon(_obscureDavPass
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined),
-                          ),
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => _toggleWebDav(!_webDavEnabled),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: PrismColors.cyanAccent.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: Icon(
+                          _webDavEnabled
+                              ? Icons.cloud_sync_rounded
+                              : Icons.cloud_off_outlined,
+                          color: _webDavEnabled
+                              ? PrismColors.cyanAccent
+                              : scheme.onSurfaceVariant,
+                          size: 21,
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _dirCtrl,
-                        decoration: const InputDecoration(labelText: '远端目录名'),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'WebDAV 云端加密同步',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _webDavEnabled
+                                  ? '已开启 · ${_preset.label}'
+                                  : '已关闭 · 点击开启并配置',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: _webDavEnabled
+                                    ? scheme.secondary
+                                    : scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: _fileCtrl,
-                        decoration: const InputDecoration(labelText: '远端文件名'),
+                      Switch(
+                        value: _webDavEnabled,
+                        onChanged: _toggleWebDav,
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('每次修改资产后自动同步'),
-                  value: _autoSync,
-                  onChanged: (v) => setState(() => _autoSync = v),
-                ),
-                if (_testFeedback != null) ...[
-                  const SizedBox(height: 6),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: (_testOk
-                              ? PrismColors.emeraldAccent
-                              : PrismColors.roseAccent)
-                          .withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      _testFeedback!,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: _testOk
-                            ? PrismColors.emeraldAccent
-                            : PrismColors.roseAccent,
-                      ),
-                    ),
+                    ],
                   ),
-                ],
-                if (lastSync != null || ctrl.syncStatusMessage.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    [
-                      if (lastSync != null)
-                        '最近同步：${DateFormat('yyyy-MM-dd HH:mm').format(lastSync.toLocal())}',
-                      if (ctrl.syncStatusMessage.isNotEmpty)
-                        ctrl.syncStatusMessage,
-                    ].join(' · '),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 8,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: _testing ? null : _testConnection,
-                      icon: _testing
-                          ? const SizedBox(
-                              width: 15,
-                              height: 15,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.network_check_rounded, size: 18),
-                      label: const Text('测试连接'),
-                    ),
-                    FilledButton.tonalIcon(
-                      onPressed: _saveWebDavConfig,
-                      icon: const Icon(Icons.save_outlined, size: 18),
-                      label: const Text('保存配置'),
-                    ),
-                    FilledButton.icon(
-                      onPressed: ctrl.syncPhase == SyncPhase.syncing
-                          ? null
-                          : _syncNow,
-                      icon: const Icon(Icons.sync_rounded, size: 18),
-                      label: const Text('立即双向同步'),
-                    ),
-                  ],
+                ),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: _webDavEnabled
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                      const SizedBox(height: 12),
+                      const Divider(height: 1),
+                      const SizedBox(height: 12),
+                      Text(
+                        '保险库始终先在本地使用 AES-256-GCM 加密，仅密文文件 vault.prism 会上传至 WebDAV 服务器。',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: WebDavPreset.values.map((p) {
+                          return ChoiceChip(
+                            label: Text(p.label),
+                            selected: _preset == p,
+                            onSelected: (_) => setState(() {
+                              _preset = p;
+                              _urlCtrl.text = p.defaultServerUrl;
+                              if (_dirCtrl.text.trim().isEmpty) {
+                                _dirCtrl.text = p.defaultDirectory;
+                              }
+                            }),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        _preset.helperTip,
+                        style: TextStyle(fontSize: 12, color: scheme.secondary),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _urlCtrl,
+                        decoration:
+                            const InputDecoration(labelText: 'WebDAV 服务器地址'),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _userCtrl,
+                              decoration:
+                                  const InputDecoration(labelText: '用户名 / 邮箱'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextField(
+                              controller: _passCtrl,
+                              obscureText: _obscureDavPass,
+                              decoration: InputDecoration(
+                                labelText: '应用密码',
+                                suffixIcon: IconButton(
+                                  onPressed: () => setState(() =>
+                                      _obscureDavPass = !_obscureDavPass),
+                                  icon: Icon(_obscureDavPass
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _dirCtrl,
+                              decoration:
+                                  const InputDecoration(labelText: '远端目录名'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextField(
+                              controller: _fileCtrl,
+                              decoration:
+                                  const InputDecoration(labelText: '远端文件名'),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('每次修改资产后自动同步'),
+                        value: _autoSync,
+                        onChanged: (v) => setState(() => _autoSync = v),
+                      ),
+                      if (_testFeedback != null) ...[
+                        const SizedBox(height: 6),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: (_testOk
+                                    ? PrismColors.emeraldAccent
+                                    : PrismColors.roseAccent)
+                                .withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            _testFeedback!,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: _testOk
+                                  ? PrismColors.emeraldAccent
+                                  : PrismColors.roseAccent,
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (lastSync != null ||
+                          ctrl.syncStatusMessage.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          [
+                            if (lastSync != null)
+                              '最近同步：${DateFormat('yyyy-MM-dd HH:mm').format(lastSync.toLocal())}',
+                            if (ctrl.syncStatusMessage.isNotEmpty)
+                              ctrl.syncStatusMessage,
+                          ].join(' · '),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 8,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: _testing ? null : _testConnection,
+                            icon: _testing
+                                ? const SizedBox(
+                                    width: 15,
+                                    height: 15,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2),
+                                  )
+                                : const Icon(Icons.network_check_rounded,
+                                    size: 18),
+                            label: const Text('测试连接'),
+                          ),
+                          FilledButton.tonalIcon(
+                            onPressed: _saveWebDavConfig,
+                            icon: const Icon(Icons.save_outlined, size: 18),
+                            label: const Text('保存配置'),
+                          ),
+                          FilledButton.icon(
+                            onPressed: ctrl.syncPhase == SyncPhase.syncing
+                                ? null
+                                : _syncNow,
+                            icon: const Icon(Icons.sync_rounded, size: 18),
+                            label: const Text('立即双向同步'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  )
+                      : const SizedBox.shrink(),
                 ),
               ],
             ),

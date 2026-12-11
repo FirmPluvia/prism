@@ -299,6 +299,9 @@ class VaultItem {
   final String notes;
   final Map<String, dynamic> details;
   final List<CustomField> customFields;
+  final String? customIconBase64;
+  final String? customIconPackage;
+  final String? customIconLabel;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -313,6 +316,9 @@ class VaultItem {
     this.notes = '',
     this.details = const {},
     this.customFields = const [],
+    this.customIconBase64,
+    this.customIconPackage,
+    this.customIconLabel,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -448,6 +454,10 @@ class VaultItem {
     String? notes,
     Map<String, dynamic>? details,
     List<CustomField>? customFields,
+    String? customIconBase64,
+    String? customIconPackage,
+    String? customIconLabel,
+    bool clearCustomIcon = false,
     DateTime? createdAt,
     DateTime? updatedAt,
     DateTime? deletedAt,
@@ -463,6 +473,15 @@ class VaultItem {
       notes: notes ?? this.notes,
       details: details ?? this.details,
       customFields: customFields ?? this.customFields,
+      customIconBase64: clearCustomIcon
+          ? null
+          : (customIconBase64 ?? this.customIconBase64),
+      customIconPackage: clearCustomIcon
+          ? null
+          : (customIconPackage ?? this.customIconPackage),
+      customIconLabel: clearCustomIcon
+          ? null
+          : (customIconLabel ?? this.customIconLabel),
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
@@ -479,6 +498,9 @@ class VaultItem {
         'notes': notes,
         'details': details,
         'customFields': customFields.map((e) => e.toJson()).toList(),
+        if (customIconBase64 != null) 'customIconBase64': customIconBase64,
+        if (customIconPackage != null) 'customIconPackage': customIconPackage,
+        if (customIconLabel != null) 'customIconLabel': customIconLabel,
         'createdAt': createdAt.toUtc().toIso8601String(),
         'updatedAt': updatedAt.toUtc().toIso8601String(),
         'deletedAt': deletedAt?.toUtc().toIso8601String(),
@@ -503,6 +525,9 @@ class VaultItem {
           .whereType<Map<String, dynamic>>()
           .map(CustomField.fromJson)
           .toList(),
+      customIconBase64: json['customIconBase64'] as String?,
+      customIconPackage: json['customIconPackage'] as String?,
+      customIconLabel: json['customIconLabel'] as String?,
       createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '')?.toUtc() ??
           now,
       updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? '')?.toUtc() ??

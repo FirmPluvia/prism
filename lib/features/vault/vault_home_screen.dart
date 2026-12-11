@@ -6,6 +6,7 @@ import '../../core/models/vault_item.dart';
 import '../../core/state/vault_controller.dart';
 import '../../core/utils/card_utils.dart';
 import '../../core/utils/esim_utils.dart';
+import '../../widgets/asset_avatar.dart';
 import 'asset_detail_screen.dart';
 import 'asset_editor_screen.dart';
 
@@ -359,19 +360,7 @@ class _AssetGridCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: item.category.accentColor.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      item.category.icon,
-                      color: item.category.accentColor,
-                      size: 21,
-                    ),
-                  ),
+                  AssetAvatar(item: item, size: 42, borderRadius: 12),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(

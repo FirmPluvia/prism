@@ -8,10 +8,10 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
-      build_desktop:
-        description: 'Build Windows / macOS / Linux desktop packages'
+      build_other_platforms:
+        description: 'Also build Web / Windows / macOS / Linux bundles'
         required: false
-        default: true
+        default: false
         type: boolean
 
 permissions:
@@ -35,7 +35,7 @@ jobs:
         run: flutter test
 
   build-android:
-    name: Build Android APK
+    name: Build Android APK (arm64-v8a)
     needs: verify
     runs-on: ubuntu-latest
     steps:
@@ -69,29 +69,22 @@ jobs:
           fi
       - name: Install dependencies
         run: flutter pub get
-      - name: Build universal release APK
-        run: flutter build apk --release
-      - name: Build split-per-abi release APKs
-        run: flutter build apk --release --split-per-abi
-      - name: Stage Android artifacts
+      - name: Build arm64-v8a release APK
+        run: flutter build apk --release --target-platform android-arm64
+      - name: Stage arm64-v8a artifact
         run: |
           mkdir -p dist/android
-          cp build/app/outputs/flutter-apk/app-release.apk dist/android/prism-android-universal.apk
-          if [ -f build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ]; then
-            cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/android/prism-android-arm64-v8a.apk
-          fi
-          if [ -f build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk ]; then
-            cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk dist/android/prism-android-armeabi-v7a.apk
-          fi
+          cp build/app/outputs/flutter-apk/app-release.apk dist/android/prism-android-arm64-v8a.apk
           ls -lh dist/android
       - uses: actions/upload-artifact@v4
         with:
-          name: prism-android
-          path: dist/android/*
+          name: prism-android-arm64-v8a
+          path: dist/android/prism-android-arm64-v8a.apk
 
   build-web:
     name: Build Web Bundle
     needs: verify
+    if: github.event_name == 'workflow_dispatch' && inputs.build_other_platforms == true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -115,7 +108,7 @@ jobs:
   build-windows:
     name: Build Windows x64
     needs: verify
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.build_desktop == true)
+    if: github.event_name == 'workflow_dispatch' && inputs.build_other_platforms == true
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -140,7 +133,7 @@ jobs:
   build-macos:
     name: Build macOS Universal
     needs: verify
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.build_desktop == true)
+    if: github.event_name == 'workflow_dispatch' && inputs.build_other_platforms == true
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -164,7 +157,7 @@ jobs:
   build-linux:
     name: Build Linux x64
     needs: verify
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.build_desktop == true)
+    if: github.event_name == 'workflow_dispatch' && inputs.build_other_platforms == true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -192,7 +185,7 @@ jobs:
   release:
     name: Publish GitHub Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build-android, build-web, build-windows, build-macos, build-linux]
+    needs: [build-android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

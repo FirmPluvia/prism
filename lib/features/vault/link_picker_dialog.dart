@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/models/asset_link.dart';
 import '../../core/models/vault_item.dart';
 import '../../core/state/vault_controller.dart';
+import '../../widgets/asset_avatar.dart';
 
 class LinkPickerResult {
   final VaultItem targetItem;
@@ -145,9 +146,10 @@ class _LinkPickerDialogState extends State<_LinkPickerDialog> {
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            leading: Icon(
-                              item.category.icon,
-                              color: item.category.accentColor,
+                            leading: AssetAvatar(
+                              item: item,
+                              size: 34,
+                              borderRadius: 10,
                             ),
                             title: Text(
                               item.title,

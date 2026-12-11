@@ -245,7 +245,7 @@ class VaultController extends ChangeNotifier {
     _hasLocalVault = true;
     notifyListeners();
 
-    if (_webDavConfig.isConfigured && _webDavConfig.autoSyncOnSave) {
+    if (_webDavConfig.isSyncEnabled && _webDavConfig.autoSyncOnSave) {
       unawaited(syncWithWebDav(silent: true));
     }
   }
@@ -614,6 +614,7 @@ class VaultController extends ChangeNotifier {
       _hasLocalVault = true;
       await saveWebDavConfig(
         config.copyWith(
+          enabled: true,
           lastSyncAt: DateTime.now().toUtc(),
           lastSyncMessage: '已从 WebDAV 恢复保险库',
         ),

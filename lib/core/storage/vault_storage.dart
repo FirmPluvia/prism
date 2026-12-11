@@ -4,8 +4,8 @@ import 'vault_storage_web.dart'
     if (dart.library.io) 'vault_storage_io.dart' as impl;
 
 enum AppThemePreference {
-  dark('dark', '暗夜棱镜'),
-  light('light', '晶莹浅色'),
+  light('light', '简约白'),
+  dark('dark', '暗夜模式'),
   system('system', '跟随系统');
 
   final String id;
@@ -17,7 +17,7 @@ enum AppThemePreference {
     for (final v in values) {
       if (v.id == id) return v;
     }
-    return AppThemePreference.dark;
+    return AppThemePreference.light;
   }
 }
 
@@ -28,7 +28,7 @@ class AppPreferences {
   final bool defaultPrivacyMask;
 
   const AppPreferences({
-    this.theme = AppThemePreference.dark,
+    this.theme = AppThemePreference.light,
     this.autoLockMinutes = 5,
     this.autoClearClipboard = true,
     this.defaultPrivacyMask = true,

@@ -7,6 +7,7 @@ import '../../core/models/asset_category.dart';
 import '../../core/models/asset_link.dart';
 import '../../core/models/vault_item.dart';
 import '../../core/state/vault_controller.dart';
+import '../../widgets/asset_avatar.dart';
 import '../vault/asset_detail_screen.dart';
 import '../vault/link_picker_dialog.dart';
 
@@ -27,8 +28,17 @@ class GraphScreen extends StatefulWidget {
 }
 
 class _GraphScreenState extends State<GraphScreen> {
+  static const Size _canvasSize = Size(1240, 880);
+  static const double _nodeWidth = 164.0;
+  static const double _nodeHeight = 62.0;
+
+  final TransformationController _transformCtrl = TransformationController();
+
   GraphMode _mode = GraphMode.global;
   String? _focusItemId;
+  bool _showLabels = true;
+  Size? _viewportSize;
+  String _lastFittedSignature = '';
 
   @override
   void initState() {
@@ -47,8 +57,15 @@ class _GraphScreenState extends State<GraphScreen> {
       setState(() {
         _focusItemId = widget.initialFocusItemId;
         _mode = GraphMode.focus;
+        _lastFittedSignature = '';
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _transformCtrl.dispose();
+    super.dispose();
   }
 
   Set<String> _directNeighbors(String centerId, List<AssetLink> links) {
@@ -63,12 +80,11 @@ class _GraphScreenState extends State<GraphScreen> {
   Map<String, Offset> _computeLayout({
     required List<VaultItem> items,
     required List<AssetLink> links,
-    required Size canvasSize,
   }) {
     final positions = <String, Offset>{};
     if (items.isEmpty) return positions;
 
-    final center = Offset(canvasSize.width / 2, canvasSize.height / 2);
+    final center = Offset(_canvasSize.width / 2, _canvasSize.height / 2);
 
     if (_mode == GraphMode.focus && _focusItemId != null) {
       final focusExists = items.any((e) => e.id == _focusItemId);
@@ -85,44 +101,50 @@ class _GraphScreenState extends State<GraphScreen> {
         hop2.removeAll(hop1);
         final hop2List = items.where((e) => hop2.contains(e.id)).toList();
 
-        final r1 = min(canvasSize.width, canvasSize.height) * 0.25;
+        final r1 = max(210.0, hop1List.length * 30.0).clamp(210.0, 270.0);
         for (var i = 0; i < hop1List.length; i++) {
           final angle = -pi / 2 + (2 * pi * i / max(1, hop1List.length));
           positions[hop1List[i].id] =
               center + Offset(cos(angle) * r1, sin(angle) * r1);
         }
 
-        final r2 = min(canvasSize.width, canvasSize.height) * 0.42;
+        final r2 = max(360.0, r1 + 145.0).clamp(350.0, 400.0);
         for (var i = 0; i < hop2List.length; i++) {
           final angle = -pi / 3 + (2 * pi * i / max(1, hop2List.length));
           positions[hop2List[i].id] =
               center + Offset(cos(angle) * r2, sin(angle) * r2);
         }
+        _separateCollisions(positions, fixedId: _focusItemId);
         return positions;
       }
     }
 
-    // Global radial clustered layout by category
+    // Global mode: deterministic cluster seeding + spring-repulsion + AABB separation
     final byCategory = <AssetCategory, List<VaultItem>>{};
     for (final item in items) {
       byCategory.putIfAbsent(item.category, () => <VaultItem>[]).add(item);
     }
 
     final categories = byCategory.keys.toList();
-    final ringRadius = min(canvasSize.width, canvasSize.height) * 0.30;
+    final ringRadius = min(_canvasSize.width, _canvasSize.height) * 0.28;
 
     for (var cIdx = 0; cIdx < categories.length; cIdx++) {
       final cat = categories[cIdx];
       final group = byCategory[cat]!;
-      final sectorAngle = -pi / 2 + (2 * pi * cIdx / max(1, categories.length));
+      final sectorAngle =
+          -pi / 2 + (2 * pi * cIdx / max(1, categories.length));
       final clusterCenter = categories.length == 1
           ? center
-          : center + Offset(cos(sectorAngle) * ringRadius, sin(sectorAngle) * ringRadius);
+          : center +
+              Offset(
+                cos(sectorAngle) * ringRadius,
+                sin(sectorAngle) * ringRadius,
+              );
 
       if (group.length == 1) {
         positions[group.first.id] = clusterCenter;
       } else {
-        final localRadius = min(135.0, 56.0 + group.length * 16.0);
+        final localRadius = min(155.0, 72.0 + group.length * 18.0);
         for (var i = 0; i < group.length; i++) {
           final a = sectorAngle + (2 * pi * i / group.length);
           positions[group[i].id] =
@@ -131,7 +153,197 @@ class _GraphScreenState extends State<GraphScreen> {
       }
     }
 
+    // Gentle force-directed refinement to pull connected nodes closer & eliminate overlaps
+    final ids = positions.keys.toList();
+    for (var iter = 0; iter < 80; iter++) {
+      final disp = <String, Offset>{for (final id in ids) id: Offset.zero};
+
+      // Repulsion between all pairs
+      for (var i = 0; i < ids.length; i++) {
+        for (var j = i + 1; j < ids.length; j++) {
+          final a = ids[i];
+          final b = ids[j];
+          final delta = positions[a]! - positions[b]!;
+          final dist = max(24.0, delta.distance);
+          if (dist < 260) {
+            final force = (260 - dist) * 0.09;
+            final push = Offset(delta.dx / dist * force, delta.dy / dist * force);
+            disp[a] = disp[a]! + push;
+            disp[b] = disp[b]! - push;
+          }
+        }
+      }
+
+      // Spring attraction along edges
+      for (final link in links) {
+        final pA = positions[link.sourceId];
+        final pB = positions[link.targetId];
+        if (pA == null || pB == null) continue;
+        final delta = pB - pA;
+        final dist = max(1.0, delta.distance);
+        const ideal = 215.0;
+        final pull = (dist - ideal) * 0.04;
+        final step = Offset(delta.dx / dist * pull, delta.dy / dist * pull);
+        disp[link.sourceId] = disp[link.sourceId]! + step;
+        disp[link.targetId] = disp[link.targetId]! - step;
+      }
+
+      // Gravity toward center so disconnected nodes stay cohesive
+      for (final id in ids) {
+        final toCenter = center - positions[id]!;
+        final next = positions[id]! + disp[id]! + toCenter * 0.015;
+        positions[id] = Offset(
+          next.dx.clamp(120.0, _canvasSize.width - 120.0),
+          next.dy.clamp(70.0, _canvasSize.height - 70.0),
+        );
+      }
+    }
+
+    _separateCollisions(positions);
     return positions;
+  }
+
+  void _separateCollisions(
+    Map<String, Offset> positions, {
+    String? fixedId,
+  }) {
+    final ids = positions.keys.toList();
+    const minDx = _nodeWidth + 28.0;
+    const minDy = _nodeHeight + 30.0;
+
+    for (var pass = 0; pass < 36; pass++) {
+      var moved = false;
+      for (var i = 0; i < ids.length; i++) {
+        for (var j = i + 1; j < ids.length; j++) {
+          final a = ids[i];
+          final b = ids[j];
+          final pa = positions[a]!;
+          final pb = positions[b]!;
+          final dx = pa.dx - pb.dx;
+          final dy = pa.dy - pb.dy;
+
+          final overlapX = minDx - dx.abs();
+          final overlapY = minDy - dy.abs();
+
+          if (overlapX > 0 && overlapY > 0) {
+            moved = true;
+            Offset shift;
+            if (overlapX < overlapY) {
+              final dir = dx >= 0 ? 1.0 : -1.0;
+              shift = Offset(dir * (overlapX / 2 + 1), 0);
+            } else {
+              final dir = dy >= 0 ? 1.0 : -1.0;
+              shift = Offset(0, dir * (overlapY / 2 + 1));
+            }
+
+            if (a == fixedId) {
+              positions[b] = _clampToCanvas(pb - shift * 2);
+            } else if (b == fixedId) {
+              positions[a] = _clampToCanvas(pa + shift * 2);
+            } else {
+              positions[a] = _clampToCanvas(pa + shift);
+              positions[b] = _clampToCanvas(pb - shift);
+            }
+          }
+        }
+      }
+      if (!moved) break;
+    }
+  }
+
+  Offset _clampToCanvas(Offset p) {
+    return Offset(
+      p.dx.clamp(110.0, _canvasSize.width - 110.0),
+      p.dy.clamp(65.0, _canvasSize.height - 65.0),
+    );
+  }
+
+  void _fitToViewport(Map<String, Offset> positions, Size viewport) {
+    if (positions.isEmpty || viewport.width <= 0 || viewport.height <= 0) {
+      return;
+    }
+
+    var minX = double.infinity;
+    var minY = double.infinity;
+    var maxX = -double.infinity;
+    var maxY = -double.infinity;
+
+    for (final pos in positions.values) {
+      minX = min(minX, pos.dx - _nodeWidth / 2);
+      maxX = max(maxX, pos.dx + _nodeWidth / 2);
+      minY = min(minY, pos.dy - _nodeHeight / 2);
+      maxY = max(maxY, pos.dy + _nodeHeight / 2);
+    }
+
+    const pad = 42.0;
+    minX -= pad;
+    minY -= pad;
+    maxX += pad;
+    maxY += pad;
+
+    final contentW = max(1.0, maxX - minX);
+    final contentH = max(1.0, maxY - minY);
+    final scale = min(viewport.width / contentW, viewport.height / contentH)
+        .clamp(0.42, 1.15);
+
+    final tx = (viewport.width - contentW * scale) / 2 - minX * scale;
+    final ty = (viewport.height - contentH * scale) / 2 - minY * scale;
+
+    _transformCtrl.value = Matrix4(
+      scale,
+      0,
+      0,
+      0,
+      0,
+      scale,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      tx,
+      ty,
+      0,
+      1,
+    );
+  }
+
+  void _zoomBy(double factor) {
+    final viewport = _viewportSize;
+    if (viewport == null) return;
+    final mat = _transformCtrl.value;
+    final currentScale = mat.getMaxScaleOnAxis();
+    final nextScale = (currentScale * factor).clamp(0.38, 2.3);
+    if ((nextScale - currentScale).abs() < 0.001) return;
+
+    final curTx = mat.storage[12];
+    final curTy = mat.storage[13];
+    final cx = viewport.width / 2;
+    final cy = viewport.height / 2;
+    final ratio = nextScale / currentScale;
+
+    final nextTx = cx - (cx - curTx) * ratio;
+    final nextTy = cy - (cy - curTy) * ratio;
+
+    _transformCtrl.value = Matrix4(
+      nextScale,
+      0,
+      0,
+      0,
+      0,
+      nextScale,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      nextTx,
+      nextTy,
+      0,
+      1,
+    );
   }
 
   void _openNodeSheet(VaultItem item) {
@@ -149,14 +361,7 @@ class _GraphScreenState extends State<GraphScreen> {
             children: [
               Row(
                 children: [
-                  CircleAvatar(
-                    backgroundColor:
-                        item.category.accentColor.withValues(alpha: 0.18),
-                    child: Icon(
-                      item.category.icon,
-                      color: item.category.accentColor,
-                    ),
-                  ),
+                  AssetAvatar(item: item, size: 46, borderRadius: 13),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -188,7 +393,10 @@ class _GraphScreenState extends State<GraphScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: PrismColors.indigoAccent.withValues(alpha: 0.11),
+                  color: Theme.of(ctx)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
@@ -204,9 +412,10 @@ class _GraphScreenState extends State<GraphScreen> {
                   (r) => ListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      r.otherItem.category.icon,
-                      color: r.otherItem.category.accentColor,
+                    leading: AssetAvatar(
+                      item: r.otherItem,
+                      size: 36,
+                      borderRadius: 10,
                     ),
                     title: Text(r.otherItem.title),
                     subtitle: Text(
@@ -218,6 +427,7 @@ class _GraphScreenState extends State<GraphScreen> {
                       setState(() {
                         _focusItemId = r.otherItem.id;
                         _mode = GraphMode.focus;
+                        _lastFittedSignature = '';
                       });
                     },
                   ),
@@ -240,6 +450,7 @@ class _GraphScreenState extends State<GraphScreen> {
                               setState(() {
                                 _focusItemId = id;
                                 _mode = GraphMode.focus;
+                                _lastFittedSignature = '';
                               });
                             },
                           ),
@@ -255,6 +466,7 @@ class _GraphScreenState extends State<GraphScreen> {
                       setState(() {
                         _focusItemId = item.id;
                         _mode = GraphMode.focus;
+                        _lastFittedSignature = '';
                       });
                     },
                     icon: const Icon(Icons.center_focus_strong_rounded,
@@ -298,6 +510,7 @@ class _GraphScreenState extends State<GraphScreen> {
     final allItems = ctrl.activeItems;
     final allLinks = ctrl.activeLinks;
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     if (allItems.isEmpty) {
       return Center(
@@ -325,7 +538,6 @@ class _GraphScreenState extends State<GraphScreen> {
       );
     }
 
-    // Ensure valid focus item if in focus mode
     String? effectiveFocusId = _focusItemId;
     if (_mode == GraphMode.focus &&
         (effectiveFocusId == null ||
@@ -333,12 +545,7 @@ class _GraphScreenState extends State<GraphScreen> {
       effectiveFocusId = allItems.first.id;
     }
 
-    const canvasSize = Size(1080, 760);
-    final positions = _computeLayout(
-      items: allItems,
-      links: allLinks,
-      canvasSize: canvasSize,
-    );
+    final positions = _computeLayout(items: allItems, links: allLinks);
     final visibleItems =
         allItems.where((item) => positions.containsKey(item.id)).toList();
     final visibleIds = visibleItems.map((e) => e.id).toSet();
@@ -355,7 +562,7 @@ class _GraphScreenState extends State<GraphScreen> {
       children: [
         // Top Controls
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
           child: Wrap(
             spacing: 10,
             runSpacing: 8,
@@ -381,12 +588,24 @@ class _GraphScreenState extends State<GraphScreen> {
                     if (_mode == GraphMode.focus && _focusItemId == null) {
                       _focusItemId = allItems.first.id;
                     }
+                    _lastFittedSignature = '';
                   });
                 },
               ),
+              FilterChip(
+                avatar: Icon(
+                  _showLabels
+                      ? Icons.label_outline_rounded
+                      : Icons.label_off_outlined,
+                  size: 16,
+                ),
+                label: const Text('关系标签'),
+                selected: _showLabels,
+                onSelected: (v) => setState(() => _showLabels = v),
+              ),
               if (_mode == GraphMode.focus)
                 ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 260),
+                  constraints: const BoxConstraints(maxWidth: 240),
                   child: DropdownButtonFormField<String>(
                     initialValue: effectiveFocusId,
                     isDense: true,
@@ -404,94 +623,211 @@ class _GraphScreenState extends State<GraphScreen> {
                               ),
                             ))
                         .toList(),
-                    onChanged: (v) => setState(() => _focusItemId = v),
+                    onChanged: (v) => setState(() {
+                      _focusItemId = v;
+                      _lastFittedSignature = '';
+                    }),
                   ),
                 ),
             ],
           ),
         ),
 
-        if (_mode == GraphMode.focus && effectiveFocusId != null) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Builder(builder: (_) {
-              final focusItem =
-                  allItems.firstWhere((e) => e.id == effectiveFocusId);
-              return Container(
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: focusItem.category.accentColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color:
-                        focusItem.category.accentColor.withValues(alpha: 0.35),
+        // Legend & Impact summary bar
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: _mode == GraphMode.focus && effectiveFocusId != null
+              ? Builder(builder: (_) {
+                  final focusItem =
+                      allItems.firstWhere((e) => e.id == effectiveFocusId);
+                  return Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      color:
+                          focusItem.category.accentColor.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: focusItem.category.accentColor
+                            .withValues(alpha: 0.28),
+                      ),
+                    ),
+                    child: Text(
+                      '影响半径：若「${focusItem.title}」发生变更或过期，将直接影响 ${focusNeighbors.length} 个一级关联资产（支持拖动与双指缩放）',
+                      style: const TextStyle(fontSize: 12.5),
+                    ),
+                  );
+                })
+              : SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      ...AssetCategory.values.map(
+                        (cat) => Padding(
+                          padding: const EdgeInsets.only(right: 12),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 9,
+                                height: 9,
+                                decoration: BoxDecoration(
+                                  color: cat.accentColor,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                cat.shortLabel,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                child: Text(
-                  '影响半径：若「${focusItem.title}」发生变更或过期，将直接影响 ${focusNeighbors.length} 个一级关联资产（支持双指缩放与拖动查看，点击节点看详情）。',
-                  style: const TextStyle(fontSize: 12.5),
-                ),
-              );
-            }),
-          ),
-          const SizedBox(height: 6),
-        ],
+        ),
+        const SizedBox(height: 8),
 
         // Interactive Graph Viewport
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(18),
               child: Container(
                 decoration: BoxDecoration(
-                  color: scheme.surface,
+                  color: isDark
+                      ? PrismColors.obsidianSurface
+                      : const Color(0xFFFFFFFF),
                   border: Border.all(color: scheme.outline),
                   borderRadius: BorderRadius.circular(18),
                 ),
-                child: InteractiveViewer(
-                  constrained: false,
-                  boundaryMargin: const EdgeInsets.all(260),
-                  minScale: 0.4,
-                  maxScale: 2.2,
-                  child: SizedBox(
-                    width: canvasSize.width,
-                    height: canvasSize.height,
-                    child: Stack(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final viewport = Size(
+                      constraints.maxWidth,
+                      constraints.maxHeight,
+                    );
+                    _viewportSize = viewport;
+                    final signature =
+                        '${_mode.name}|${effectiveFocusId ?? ''}|${visibleItems.length}|${visibleLinks.length}|${viewport.width.round()}x${viewport.height.round()}';
+                    if (_lastFittedSignature != signature) {
+                      _lastFittedSignature = signature;
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) {
+                          _fitToViewport(positions, viewport);
+                        }
+                      });
+                    }
+
+                    return Stack(
                       children: [
-                        CustomPaint(
-                          size: canvasSize,
-                          painter: _GraphEdgePainter(
-                            links: visibleLinks,
-                            positions: positions,
-                            focusItemId: _mode == GraphMode.focus
-                                ? effectiveFocusId
-                                : null,
-                            lineColor: scheme.outline,
-                            labelColor: scheme.onSurfaceVariant,
-                            bgColor: scheme.surface,
+                        InteractiveViewer(
+                          transformationController: _transformCtrl,
+                          constrained: false,
+                          boundaryMargin: const EdgeInsets.all(320),
+                          minScale: 0.35,
+                          maxScale: 2.4,
+                          child: SizedBox(
+                            width: _canvasSize.width,
+                            height: _canvasSize.height,
+                            child: Stack(
+                              children: [
+                                CustomPaint(
+                                  size: _canvasSize,
+                                  painter: _GraphEdgePainter(
+                                    links: visibleLinks,
+                                    positions: positions,
+                                    focusItemId: _mode == GraphMode.focus
+                                        ? effectiveFocusId
+                                        : null,
+                                    showLabels: _showLabels,
+                                    nodeWidth: _nodeWidth,
+                                    nodeHeight: _nodeHeight,
+                                    isDark: isDark,
+                                    scheme: scheme,
+                                  ),
+                                ),
+                                ...visibleItems.map((item) {
+                                  final pos = positions[item.id]!;
+                                  final isFocus = _mode == GraphMode.focus &&
+                                      item.id == effectiveFocusId;
+                                  final isNeighbor = _mode == GraphMode.focus &&
+                                      focusNeighbors.contains(item.id);
+                                  return Positioned(
+                                    left: pos.dx - _nodeWidth / 2,
+                                    top: pos.dy - _nodeHeight / 2,
+                                    child: _GraphNodeChip(
+                                      item: item,
+                                      width: _nodeWidth,
+                                      height: _nodeHeight,
+                                      isFocus: isFocus,
+                                      isNeighbor: isNeighbor,
+                                      linkCount: ctrl.linkCountForItem(item.id),
+                                      onTap: () => _openNodeSheet(item),
+                                    ),
+                                  );
+                                }),
+                              ],
+                            ),
                           ),
                         ),
-                        ...visibleItems.map((item) {
-                          final pos = positions[item.id]!;
-                          final isFocus = _mode == GraphMode.focus &&
-                              item.id == effectiveFocusId;
-                          return Positioned(
-                            left: pos.dx - 74,
-                            top: pos.dy - 30,
-                            child: _GraphNodeChip(
-                              item: item,
-                              isFocus: isFocus,
-                              linkCount: ctrl.linkCountForItem(item.id),
-                              onTap: () => _openNodeSheet(item),
+
+                        // Floating zoom & center controls
+                        Positioned(
+                          right: 12,
+                          bottom: 12,
+                          child: Material(
+                            color: scheme.surface.withValues(alpha: 0.94),
+                            elevation: 3,
+                            borderRadius: BorderRadius.circular(14),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: scheme.outline),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    tooltip: '缩小',
+                                    visualDensity: VisualDensity.compact,
+                                    onPressed: () => _zoomBy(0.82),
+                                    icon: const Icon(Icons.remove_rounded,
+                                        size: 20),
+                                  ),
+                                  IconButton(
+                                    tooltip: '居中适应视图',
+                                    visualDensity: VisualDensity.compact,
+                                    onPressed: () =>
+                                        _fitToViewport(positions, viewport),
+                                    icon: const Icon(Icons.fit_screen_rounded,
+                                        size: 19),
+                                  ),
+                                  IconButton(
+                                    tooltip: '放大',
+                                    visualDensity: VisualDensity.compact,
+                                    onPressed: () => _zoomBy(1.22),
+                                    icon:
+                                        const Icon(Icons.add_rounded, size: 20),
+                                  ),
+                                ],
+                              ),
                             ),
-                          );
-                        }),
+                          ),
+                        ),
                       ],
-                    ),
-                  ),
+                    );
+                  },
                 ),
               ),
             ),
@@ -504,13 +840,19 @@ class _GraphScreenState extends State<GraphScreen> {
 
 class _GraphNodeChip extends StatelessWidget {
   final VaultItem item;
+  final double width;
+  final double height;
   final bool isFocus;
+  final bool isNeighbor;
   final int linkCount;
   final VoidCallback onTap;
 
   const _GraphNodeChip({
     required this.item,
+    required this.width,
+    required this.height,
     required this.isFocus,
+    required this.isNeighbor,
     required this.linkCount,
     required this.onTap,
   });
@@ -519,40 +861,48 @@ class _GraphNodeChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final accent = item.category.accentColor;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final Color bgColor;
+    if (isFocus) {
+      bgColor = accent.withValues(alpha: isDark ? 0.24 : 0.12);
+    } else if (isNeighbor) {
+      bgColor = isDark ? PrismColors.obsidianCard : const Color(0xFFF8FAFC);
+    } else {
+      bgColor = isDark ? PrismColors.obsidianCard : Colors.white;
+    }
 
     return Material(
-      color: isFocus ? accent.withValues(alpha: 0.22) : scheme.surfaceContainerHighest,
+      color: bgColor,
       elevation: isFocus ? 6 : 2,
-      borderRadius: BorderRadius.circular(16),
+      shadowColor: accent.withValues(alpha: isFocus ? 0.28 : 0.12),
+      borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         child: Container(
-          width: 148,
+          width: width,
+          height: height,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: isFocus ? accent : accent.withValues(alpha: 0.45),
+              color: isFocus
+                  ? accent
+                  : (isNeighbor
+                      ? accent.withValues(alpha: 0.55)
+                      : scheme.outline),
               width: isFocus ? 2 : 1.1,
             ),
           ),
           child: Row(
             children: [
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Icon(item.category.icon, color: accent, size: 17),
-              ),
-              const SizedBox(width: 8),
+              AssetAvatar(item: item, size: 34, borderRadius: 10),
+              const SizedBox(width: 9),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
                       item.title,
@@ -563,6 +913,7 @@ class _GraphNodeChip extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
+                    const SizedBox(height: 1),
                     Text(
                       '${item.category.shortLabel} · $linkCount 关联',
                       maxLines: 1,
@@ -587,53 +938,118 @@ class _GraphEdgePainter extends CustomPainter {
   final List<AssetLink> links;
   final Map<String, Offset> positions;
   final String? focusItemId;
-  final Color lineColor;
-  final Color labelColor;
-  final Color bgColor;
+  final bool showLabels;
+  final double nodeWidth;
+  final double nodeHeight;
+  final bool isDark;
+  final ColorScheme scheme;
 
   const _GraphEdgePainter({
     required this.links,
     required this.positions,
     required this.focusItemId,
-    required this.lineColor,
-    required this.labelColor,
-    required this.bgColor,
+    required this.showLabels,
+    required this.nodeWidth,
+    required this.nodeHeight,
+    required this.isDark,
+    required this.scheme,
   });
+
+  Offset _boxBorderPoint(Offset center, Offset toward) {
+    final dx = toward.dx - center.dx;
+    final dy = toward.dy - center.dy;
+    if (dx.abs() < 1e-4 && dy.abs() < 1e-4) return center;
+    final hw = nodeWidth / 2 + 2;
+    final hh = nodeHeight / 2 + 2;
+    final tx = dx.abs() > 1e-4 ? hw / dx.abs() : double.infinity;
+    final ty = dy.abs() > 1e-4 ? hh / dy.abs() : double.infinity;
+    final t = min(tx, ty);
+    return center + Offset(dx * t, dy * t);
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Subtle dot grid background
+    // Clean subtle dot matrix background
     final dotPaint = Paint()
-      ..color = lineColor.withValues(alpha: 0.35);
-    for (double x = 24; x < size.width; x += 36) {
-      for (double y = 24; y < size.height; y += 36) {
-        canvas.drawCircle(Offset(x, y), 1.1, dotPaint);
+      ..color = scheme.outline.withValues(alpha: isDark ? 0.45 : 0.7);
+    for (double x = 28; x < size.width; x += 36) {
+      for (double y = 28; y < size.height; y += 36) {
+        canvas.drawCircle(Offset(x, y), 1.05, dotPaint);
       }
     }
 
-    for (var i = 0; i < links.length; i++) {
-      final link = links[i];
-      final start = positions[link.sourceId];
-      final end = positions[link.targetId];
-      if (start == null || end == null) continue;
+    // Concentric guide rings in focus mode
+    if (focusItemId != null && positions.containsKey(focusItemId)) {
+      final c = positions[focusItemId]!;
+      final ringPaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0
+        ..color = scheme.primary.withValues(alpha: 0.14);
+      canvas.drawCircle(c, 225, ringPaint);
+      canvas.drawCircle(c, 370, ringPaint);
+    }
+
+    // Track parallel edges between same unordered node pair
+    final pairCounts = <String, int>{};
+    for (final link in links) {
+      final a = link.sourceId.compareTo(link.targetId) <= 0
+          ? link.sourceId
+          : link.targetId;
+      final b = link.sourceId.compareTo(link.targetId) <= 0
+          ? link.targetId
+          : link.sourceId;
+      final key = '$a::$b';
+      pairCounts[key] = (pairCounts[key] ?? 0) + 1;
+    }
+    final pairSeen = <String, int>{};
+
+    for (final link in links) {
+      final rawStart = positions[link.sourceId];
+      final rawEnd = positions[link.targetId];
+      if (rawStart == null || rawEnd == null) continue;
+
+      final a = link.sourceId.compareTo(link.targetId) <= 0
+          ? link.sourceId
+          : link.targetId;
+      final b = link.sourceId.compareTo(link.targetId) <= 0
+          ? link.targetId
+          : link.sourceId;
+      final key = '$a::$b';
+      final totalForPair = pairCounts[key] ?? 1;
+      final idxInPair = pairSeen[key] ?? 0;
+      pairSeen[key] = idxInPair + 1;
 
       final isHighlighted = focusItemId != null &&
           (link.sourceId == focusItemId || link.targetId == focusItemId);
+      final isDimmed = focusItemId != null && !isHighlighted;
+
+      final edgeColor = isHighlighted
+          ? scheme.primary
+          : (isDark
+              ? const Color(0xFF475569)
+              : const Color(0xFFCBD5E1));
 
       final paint = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = isHighlighted ? 2.2 : 1.4
-        ..color = isHighlighted
-            ? PrismColors.cyanAccent.withValues(alpha: 0.85)
-            : lineColor.withValues(alpha: 0.9);
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = isHighlighted ? 2.2 : 1.5
+        ..color = edgeColor.withValues(alpha: isDimmed ? 0.35 : 0.95);
+
+      final start = _boxBorderPoint(rawStart, rawEnd);
+      final end = _boxBorderPoint(rawEnd, rawStart);
 
       final mid = Offset((start.dx + end.dx) / 2, (start.dy + end.dy) / 2);
       final dx = end.dx - start.dx;
       final dy = end.dy - start.dy;
       final normal = Offset(-dy, dx);
       final dist = normal.distance;
+
+      // Spread curves symmetrically if multiple links exist between the same pair
+      final curvature = totalForPair == 1
+          ? 20.0
+          : (idxInPair - (totalForPair - 1) / 2.0) * 44.0 + 14.0;
       final curveOffset = dist > 0
-          ? Offset(normal.dx / dist * 18, normal.dy / dist * 18)
+          ? Offset(normal.dx / dist * curvature, normal.dy / dist * curvature)
           : Offset.zero;
       final ctrlPoint = mid + curveOffset;
 
@@ -642,37 +1058,82 @@ class _GraphEdgePainter extends CustomPainter {
         ..quadraticBezierTo(ctrlPoint.dx, ctrlPoint.dy, end.dx, end.dy);
       canvas.drawPath(path, paint);
 
-      // Edge label at quadratic curve midpoint (t=0.5)
-      final labelPoint = Offset(
-        0.25 * start.dx + 0.5 * ctrlPoint.dx + 0.25 * end.dx,
-        0.25 * start.dy + 0.5 * ctrlPoint.dy + 0.25 * end.dy,
-      );
-      final labelText = link.labelFor(link.sourceId);
-      final tp = TextPainter(
-        text: TextSpan(
-          text: labelText,
-          style: TextStyle(
-            fontSize: 10.5,
-            fontWeight: isHighlighted ? FontWeight.w700 : FontWeight.w500,
-            color: isHighlighted ? PrismColors.cyanAccent : labelColor,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout(maxWidth: 110);
+      // Arrowhead at target border
+      final tangent = end - ctrlPoint;
+      if (tangent.distance > 1) {
+        final angle = atan2(tangent.dy, tangent.dx);
+        const arrowLen = 8.5;
+        const arrowHalfAngle = 0.42;
+        final p1 = end -
+            Offset(
+              cos(angle - arrowHalfAngle) * arrowLen,
+              sin(angle - arrowHalfAngle) * arrowLen,
+            );
+        final p2 = end -
+            Offset(
+              cos(angle + arrowHalfAngle) * arrowLen,
+              sin(angle + arrowHalfAngle) * arrowLen,
+            );
+        final arrowPath = Path()
+          ..moveTo(end.dx, end.dy)
+          ..lineTo(p1.dx, p1.dy)
+          ..lineTo(p2.dx, p2.dy)
+          ..close();
+        canvas.drawPath(
+          arrowPath,
+          Paint()
+            ..color = paint.color
+            ..style = PaintingStyle.fill,
+        );
+      }
 
-      final pillRect = RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: labelPoint,
-          width: tp.width + 10,
-          height: tp.height + 4,
-        ),
-        const Radius.circular(6),
-      );
-      canvas.drawRRect(pillRect, Paint()..color = bgColor.withValues(alpha: 0.92));
-      tp.paint(
-        canvas,
-        Offset(labelPoint.dx - tp.width / 2, labelPoint.dy - tp.height / 2),
-      );
+      if (showLabels && !isDimmed) {
+        final labelPoint = Offset(
+          0.25 * start.dx + 0.5 * ctrlPoint.dx + 0.25 * end.dx,
+          0.25 * start.dy + 0.5 * ctrlPoint.dy + 0.25 * end.dy,
+        );
+        final labelText = link.labelFor(link.sourceId);
+        final tp = TextPainter(
+          text: TextSpan(
+            text: labelText,
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: isHighlighted ? FontWeight.w700 : FontWeight.w500,
+              color: isHighlighted ? scheme.primary : scheme.onSurfaceVariant,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout(maxWidth: 112);
+
+        final pillRect = RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: labelPoint,
+            width: tp.width + 12,
+            height: tp.height + 5,
+          ),
+          const Radius.circular(8),
+        );
+        canvas.drawRRect(
+          pillRect,
+          Paint()
+            ..color = isDark
+                ? PrismColors.obsidianCard.withValues(alpha: 0.95)
+                : Colors.white.withValues(alpha: 0.96),
+        );
+        canvas.drawRRect(
+          pillRect,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 0.8
+            ..color = isHighlighted
+                ? scheme.primary.withValues(alpha: 0.45)
+                : scheme.outline,
+        );
+        tp.paint(
+          canvas,
+          Offset(labelPoint.dx - tp.width / 2, labelPoint.dy - tp.height / 2),
+        );
+      }
     }
   }
 

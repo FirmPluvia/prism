@@ -4,6 +4,7 @@ import 'package:prism/app.dart';
 import 'package:prism/core/crypto/vault_crypto.dart';
 import 'package:prism/core/state/vault_controller.dart';
 import 'package:prism/core/storage/vault_storage.dart';
+import 'package:prism/widgets/prism_logo.dart';
 
 class _InMemoryVaultStorage implements VaultStorage {
   String? _vault;
@@ -50,7 +51,8 @@ class _InMemoryVaultStorage implements VaultStorage {
 }
 
 void main() {
-  testWidgets('Onboarding, unlock, add asset, and navigation work without overflow (mobile & desktop)',
+  testWidgets(
+      'Light theme default, no AppBar logo, graph fit controls, collapsed WebDAV, icon picker, and responsive layout',
       (WidgetTester tester) async {
     // 1. Mobile viewport (390x844)
     tester.view.physicalSize = const Size(390, 844);
@@ -66,6 +68,9 @@ void main() {
       crypto: const VaultCrypto(iterations: 1000, useIsolate: false),
     );
     await controller.init();
+
+    // Default theme must be light
+    expect(controller.themeMode, ThemeMode.light);
 
     await tester.pumpWidget(PrismApp(controller: controller));
     await tester.pumpAndSettle();
@@ -83,28 +88,47 @@ void main() {
     await tester.tap(find.text('创建并进入保险库'));
     await tester.pumpAndSettle();
 
-    // Should unlock into MainShell with sample assets visible
+    // Should unlock into MainShell without PrismLogo in AppBar
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(PrismLogo),
+      ),
+      findsNothing,
+    );
     expect(find.text('Google 主力邮箱'), findsOneWidget);
     expect(find.text('Giffgaff 英国保号 eSIM'), findsOneWidget);
 
-    // Navigate to Graph tab, Tools tab, Settings tab cleanly
+    // Navigate to Graph tab and verify upgraded controls
     await tester.tap(find.text('图谱'));
     await tester.pumpAndSettle();
     expect(find.text('全局脉络'), findsOneWidget);
+    expect(find.byIcon(Icons.fit_screen_rounded), findsOneWidget);
 
+    // Navigate to Tools tab
     await tester.tap(find.text('安全工具'));
     await tester.pumpAndSettle();
     expect(find.text('保险库安全与保号体检'), findsOneWidget);
 
+    // Navigate to Settings tab and verify WebDAV is off & collapsed by default
     await tester.tap(find.text('设置'));
     await tester.pumpAndSettle();
-    expect(find.text('WebDAV 端到端加密同步'), findsOneWidget);
+    expect(find.text('WebDAV 云端加密同步'), findsOneWidget);
+    expect(find.text('已关闭 · 点击开启并配置'), findsOneWidget);
+    expect(find.text('WebDAV 服务器地址'), findsNothing);
 
-    // Navigate back to Vault and create a new asset
+    // Tapping WebDAV header expands full WebDAV settings
+    await tester.tap(find.text('WebDAV 云端加密同步'));
+    await tester.pumpAndSettle();
+    expect(find.text('WebDAV 服务器地址'), findsOneWidget);
+
+    // Navigate back to Vault and open editor (verify app icon picker button)
     await tester.tap(find.text('资产库'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('新增资产'));
     await tester.pumpAndSettle();
+
+    expect(find.text('选择应用图标'), findsOneWidget);
 
     await tester.enterText(
       find.widgetWithText(TextFormField, '资产名称 *'),

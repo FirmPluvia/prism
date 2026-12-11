@@ -6,6 +6,7 @@ import '../../core/models/vault_item.dart';
 import '../../core/state/vault_controller.dart';
 import '../../core/utils/card_utils.dart';
 import '../../core/utils/esim_utils.dart';
+import '../../widgets/asset_avatar.dart';
 import '../../widgets/bank_card_visual.dart';
 import '../../widgets/esim_card_visual.dart';
 import '../../widgets/qr_code_view.dart';
@@ -196,14 +197,15 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
                     children: [
                       Row(
                         children: [
-                          Icon(item.category.icon,
-                              color: item.category.accentColor, size: 19),
-                          const SizedBox(width: 8),
-                          Text(
-                            '${item.category.label}详情',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 15,
+                          AssetAvatar(item: item, size: 32, borderRadius: 9),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              '${item.category.label}详情',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 15,
+                              ),
                             ),
                           ),
                         ],
@@ -335,14 +337,10 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
                               ),
-                              leading: CircleAvatar(
-                                backgroundColor: other.category.accentColor
-                                    .withValues(alpha: 0.16),
-                                child: Icon(
-                                  other.category.icon,
-                                  color: other.category.accentColor,
-                                  size: 19,
-                                ),
+                              leading: AssetAvatar(
+                                item: other,
+                                size: 40,
+                                borderRadius: 11,
                               ),
                               title: Text(
                                 other.title,

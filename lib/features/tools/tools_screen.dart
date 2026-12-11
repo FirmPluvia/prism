@@ -5,6 +5,7 @@ import '../../core/models/vault_item.dart';
 import '../../core/state/vault_controller.dart';
 import '../../core/utils/card_utils.dart';
 import '../../core/utils/esim_utils.dart';
+import '../../widgets/asset_avatar.dart';
 import '../../widgets/password_generator_sheet.dart';
 import '../../widgets/totp_code_card.dart';
 import '../vault/asset_detail_screen.dart';
@@ -257,8 +258,7 @@ class ToolsScreen extends StatelessWidget {
                       (item) => ListTile(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
-                        leading: Icon(item.category.icon,
-                            color: item.category.accentColor),
+                        leading: AssetAvatar(item: item, size: 36, borderRadius: 10),
                         title: Text(item.title),
                         subtitle: Text(item.displaySubtitle),
                         trailing: const Icon(Icons.chevron_right_rounded),
