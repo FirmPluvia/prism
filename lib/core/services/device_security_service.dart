@@ -33,7 +33,7 @@ class BiometricAuthResult {
 }
 
 class DeviceSecurityService {
-  static const MethodChannel _channel = MethodChannel('dev.prism.vault/security');
+  static const MethodChannel _channel = MethodChannel('starx.app.prism/security');
   static final DeviceSecurityService instance = DeviceSecurityService();
 
   final Future<BiometricAvailability> Function()? availabilityLoader;

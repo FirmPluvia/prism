@@ -12,7 +12,7 @@ import '../../core/state/vault_controller.dart';
 import '../../core/storage/vault_storage.dart';
 import '../../core/utils/clipboard_helper.dart';
 
-class SettingsScreen extends StatefulWidget {
+class SettingsScreen extends StatelessWidget {
   final VaultController controller;
   final double topInset;
   final double bottomInset;
@@ -24,11 +24,723 @@ class SettingsScreen extends StatefulWidget {
     this.bottomInset = 24,
   });
 
+  String _colorName(int colorValue) {
+    for (final preset in PrismTheme.presetSeedColors) {
+      if (preset.value == colorValue) return preset.label;
+    }
+    return '自定义';
+  }
+
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
+  Widget build(BuildContext context) {
+    final ctrl = controller;
+    final prefs = ctrl.prefs;
+    final scheme = Theme.of(context).colorScheme;
+
+    final appearanceSummary = [
+      prefs.theme.label,
+      _colorName(prefs.primaryColorValue),
+      '玻璃:${prefs.liquidGlass.label}',
+      prefs.floatingNavigationBar ? '悬浮底栏' : '停靠底栏',
+      prefs.tabAnimation.label,
+    ].join(' · ');
+
+    final securitySummary = [
+      prefs.autoLockMinutes == 0
+          ? '不自动锁定'
+          : '${prefs.autoLockMinutes} 分钟自动锁定',
+      if (ctrl.biometricEnabled) '生物识别已开启',
+      if (prefs.preventScreenshots) '防截屏保护',
+    ].join(' · ');
+
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        topInset + 8,
+        16,
+        bottomInset + 28,
+      ),
+      children: [
+        Card(
+          child: Column(
+            children: [
+              _SettingsNavTile(
+                icon: Icons.palette_outlined,
+                iconColor: scheme.primary,
+                title: '外观与液态玻璃',
+                subtitle: appearanceSummary,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => AppearanceSettingsScreen(controller: ctrl),
+                  ),
+                ),
+              ),
+              Divider(height: 1, indent: 68, color: scheme.outlineVariant),
+              _SettingsNavTile(
+                icon: Icons.security_update_good_outlined,
+                iconColor: PrismColors.emeraldAccent,
+                title: '安全与隐私策略',
+                subtitle: securitySummary,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => SecuritySettingsScreen(controller: ctrl),
+                  ),
+                ),
+              ),
+              Divider(height: 1, indent: 68, color: scheme.outlineVariant),
+              _SettingsNavTile(
+                icon: Icons.backup_outlined,
+                iconColor: PrismColors.cyanAccent,
+                title: '离线加密备份与恢复 (.prism)',
+                subtitle: '纯本地零网络端到端加密备份、导入与合并',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => BackupSettingsScreen(controller: ctrl),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(alpha: 0.11),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    Icons.verified_user_outlined,
+                    color: scheme.primary,
+                    size: 21,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        '纯本地零网络加密保险库',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'rev #${ctrl.document?.revision ?? 1} · ${ctrl.activeItems.length} 项资产 · ${ctrl.activeLinks.length} 条关联',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 24),
+        Center(
+          child: OutlinedButton.icon(
+            onPressed: () async {
+              await ctrl.loadSampleData();
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('已开启并导入示例资产与关联数据')),
+              );
+            },
+            icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+            label: const Text('开启示例数据'),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsNavTile extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _SettingsNavTile({
+    required this.icon,
+    required this.iconColor,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: iconColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: iconColor, size: 21),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Icon(
+              Icons.chevron_right_rounded,
+              color: scheme.onSurfaceVariant,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class AppearanceSettingsScreen extends StatelessWidget {
+  final VaultController controller;
+
+  const AppearanceSettingsScreen({super.key, required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final ctrl = controller;
+        final prefs = ctrl.prefs;
+        final scheme = Theme.of(context).colorScheme;
+        final clampedScale = prefs.textScaleFactor.clamp(0.85, 1.20).toDouble();
+
+        return Scaffold(
+          appBar: AppBar(title: const Text('外观与液态玻璃')),
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
+            children: [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const _SectionLabel('主题风格'),
+                      const SizedBox(height: 6),
+                      pui.SegmentedControl<AppThemePreference>(
+                        segments: const [
+                          (AppThemePreference.light, '简约白'),
+                          (AppThemePreference.dark, '暗夜模式'),
+                          (AppThemePreference.system, '跟随系统'),
+                        ],
+                        value: prefs.theme,
+                        onChanged: (v) => ctrl.updatePreferences(
+                          prefs.copyWith(theme: v),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      _PrismSwitchRow(
+                        title: '纯黑暗夜模式 (AMOLED)',
+                        subtitle: '暗夜模式下使用纯黑背景与更深层级对比',
+                        value: prefs.pureBlack,
+                        onChanged: (v) => ctrl.updatePreferences(
+                          prefs.copyWith(pureBlack: v),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      const _SectionLabel('主题强调色'),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: PrismTheme.presetSeedColors.map((preset) {
+                          final selected =
+                              prefs.primaryColorValue == preset.value;
+                          final color = Color(preset.value);
+                          return Tooltip(
+                            message: preset.label,
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: () => ctrl.updatePreferences(
+                                prefs.copyWith(primaryColorValue: preset.value),
+                              ),
+                              child: Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  color: color,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: selected
+                                        ? scheme.onSurface
+                                        : scheme.outline.withValues(alpha: 0.6),
+                                    width: selected ? 2.4 : 1,
+                                  ),
+                                  boxShadow: selected
+                                      ? [
+                                          BoxShadow(
+                                            color: color.withValues(alpha: 0.36),
+                                            blurRadius: 8,
+                                          ),
+                                        ]
+                                      : null,
+                                ),
+                                child: selected
+                                    ? const Icon(
+                                        Icons.check_rounded,
+                                        color: Colors.white,
+                                        size: 18,
+                                      )
+                                    : null,
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 14),
+                      const _SectionLabel('配色风格'),
+                      const SizedBox(height: 6),
+                      pui.SegmentedControl<ColorStylePreference>(
+                        segments: const [
+                          (ColorStylePreference.vivid, '鲜明'),
+                          (ColorStylePreference.tinted, '微醺'),
+                          (ColorStylePreference.soft, '柔和'),
+                          (ColorStylePreference.monochrome, '极简灰'),
+                        ],
+                        value: prefs.colorStyle,
+                        onChanged: (v) => ctrl.updatePreferences(
+                          prefs.copyWith(colorStyle: v),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const _SectionLabel('液态玻璃质感'),
+                      const SizedBox(height: 6),
+                      pui.SegmentedControl<LiquidGlassPreference>(
+                        segments: const [
+                          (LiquidGlassPreference.off, '关闭'),
+                          (LiquidGlassPreference.standard, '标准'),
+                          (LiquidGlassPreference.ultra, '极致'),
+                        ],
+                        value: prefs.liquidGlass,
+                        onChanged: (v) => ctrl.updatePreferences(
+                          prefs.copyWith(liquidGlass: v),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '参考 FlClash 同款实时折射玻璃，低配设备可切至标准或关闭',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      const _SectionLabel('底部导航栏样式'),
+                      const SizedBox(height: 6),
+                      pui.SegmentedControl<bool>(
+                        segments: const [
+                          (true, '悬浮玻璃底栏'),
+                          (false, '经典停靠底栏'),
+                        ],
+                        value: prefs.floatingNavigationBar,
+                        onChanged: (v) => ctrl.updatePreferences(
+                          prefs.copyWith(floatingNavigationBar: v),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      const _SectionLabel('标签切换动效'),
+                      const SizedBox(height: 6),
+                      pui.SegmentedControl<TabTransitionPreference>(
+                        segments: const [
+                          (TabTransitionPreference.fade, '柔和淡入'),
+                          (TabTransitionPreference.slide, '平滑动效'),
+                          (TabTransitionPreference.none, '无动画'),
+                        ],
+                        value: prefs.tabAnimation,
+                        onChanged: (v) => ctrl.updatePreferences(
+                          prefs.copyWith(tabAnimation: v),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          const Expanded(child: _SectionLabel('界面字号缩放')),
+                          Text(
+                            '${(clampedScale * 100).round()}%',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.primary,
+                            ),
+                          ),
+                          if ((clampedScale - 1.0).abs() > 0.01) ...[
+                            const SizedBox(width: 6),
+                            TextButton(
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 8),
+                              ),
+                              onPressed: () => ctrl.updatePreferences(
+                                prefs.copyWith(textScaleFactor: 1.0),
+                              ),
+                              child: const Text('重置'),
+                            ),
+                          ],
+                        ],
+                      ),
+                      Slider(
+                        min: 0.85,
+                        max: 1.20,
+                        divisions: 7,
+                        value: clampedScale,
+                        label: '${(clampedScale * 100).round()}%',
+                        onChanged: (v) => ctrl.updatePreferences(
+                          prefs.copyWith(textScaleFactor: v),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class SecuritySettingsScreen extends StatefulWidget {
+  final VaultController controller;
+
+  const SecuritySettingsScreen({super.key, required this.controller});
+
+  @override
+  State<SecuritySettingsScreen> createState() => _SecuritySettingsScreenState();
+}
+
+class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
+  Future<void> _changeMasterPasswordDialog() async {
+    final oldCtrl = TextEditingController();
+    final newCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    String? err;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) => AlertDialog(
+          title: const Text('更改主密码'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: oldCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: '当前主密码'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: newCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: '新主密码（至少 6 位）'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: confirmCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: '确认新主密码'),
+              ),
+              if (err != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  err!,
+                  style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                if (newCtrl.text.length < 6) {
+                  setDialog(() => err = '新主密码至少需要 6 位');
+                  return;
+                }
+                if (newCtrl.text != confirmCtrl.text) {
+                  setDialog(() => err = '两次新密码不一致');
+                  return;
+                }
+                try {
+                  await widget.controller.changeMasterPassword(
+                    oldCtrl.text,
+                    newCtrl.text,
+                  );
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('主密码已更新并重新加密保险库')),
+                    );
+                  }
+                } on VaultDecryptionException catch (e) {
+                  setDialog(() => err = e.message);
+                }
+              },
+              child: const Text('确认修改'),
+            ),
+          ],
+        ),
+      ),
+    );
+    oldCtrl.dispose();
+    newCtrl.dispose();
+    confirmCtrl.dispose();
+  }
+
+  Future<void> _confirmWipeVault() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('清空本地保险库？'),
+        content: const Text(
+          '这将永久删除本设备上的本地加密保险库。请确保你已导出 .prism 离线备份！',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('确认清空'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await widget.controller.wipeLocalVault();
+      if (mounted) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) {
+        final ctrl = widget.controller;
+        final prefs = ctrl.prefs;
+        final scheme = Theme.of(context).colorScheme;
+
+        return Scaffold(
+          appBar: AppBar(title: const Text('安全与隐私策略')),
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
+            children: [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      DropdownButtonFormField<int>(
+                        initialValue: prefs.autoLockMinutes,
+                        decoration: const InputDecoration(labelText: '切后台自动锁定'),
+                        items: const [
+                          DropdownMenuItem(value: 1, child: Text('1 分钟后自动锁定')),
+                          DropdownMenuItem(value: 5, child: Text('5 分钟后自动锁定')),
+                          DropdownMenuItem(value: 15, child: Text('15 分钟后自动锁定')),
+                          DropdownMenuItem(value: 0, child: Text('不自动锁定')),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) {
+                            ctrl.updatePreferences(
+                              prefs.copyWith(autoLockMinutes: v),
+                            );
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                      _PrismSwitchRow(
+                        title: '系统生物识别解锁（指纹 / 面容）',
+                        subtitle: ctrl.biometricAvailable
+                            ? (ctrl.biometricEnabled
+                                ? '已绑定系统硬件密钥库，可快速解密进入'
+                                : '点击开启以绑定本机指纹或面容')
+                            : '当前设备暂不支持或未录入系统生物识别',
+                        value: ctrl.biometricEnabled,
+                        onChanged: !ctrl.biometricAvailable
+                            ? null
+                            : (v) async {
+                                if (v) {
+                                  final res =
+                                      await ctrl.enableBiometricUnlock();
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        res.ok
+                                            ? '已开启系统生物识别解锁'
+                                            : (res.message.isNotEmpty
+                                                ? res.message
+                                                : '未能开启生物识别'),
+                                      ),
+                                    ),
+                                  );
+                                } else {
+                                  await ctrl.disableBiometricUnlock();
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                        content: Text('已关闭系统生物识别解锁')),
+                                  );
+                                }
+                              },
+                      ),
+                      if (ctrl.biometricEnabled)
+                        _PrismSwitchRow(
+                          title: '打开锁定页时自动唤起生物识别',
+                          value: prefs.biometricAutoPrompt,
+                          onChanged: (v) => ctrl.updatePreferences(
+                            prefs.copyWith(biometricAutoPrompt: v),
+                          ),
+                        ),
+                      _PrismSwitchRow(
+                        title: '防截屏与多任务预览保护',
+                        subtitle: '阻止系统截图并在切后台时展示隐私护盾遮罩',
+                        value: prefs.preventScreenshots,
+                        onChanged: (v) => ctrl.updatePreferences(
+                          prefs.copyWith(preventScreenshots: v),
+                        ),
+                      ),
+                      _PrismSwitchRow(
+                        title: '默认开启敏感字段隐私遮罩',
+                        value: prefs.defaultPrivacyMask,
+                        onChanged: (v) => ctrl.updatePreferences(
+                          prefs.copyWith(defaultPrivacyMask: v),
+                        ),
+                      ),
+                      _PrismSwitchRow(
+                        title: '复制敏感字段 30 秒后自动清空剪贴板',
+                        value: prefs.autoClearClipboard,
+                        onChanged: (v) => ctrl.updatePreferences(
+                          prefs.copyWith(autoClearClipboard: v),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const _SectionLabel('保险库密钥与高危操作'),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 8,
+                        children: [
+                          FilledButton.tonalIcon(
+                            onPressed: _changeMasterPasswordDialog,
+                            icon: const Icon(Icons.password_rounded, size: 18),
+                            label: const Text('更改主密码'),
+                          ),
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: scheme.error,
+                            ),
+                            onPressed: _confirmWipeVault,
+                            icon: const Icon(Icons.delete_forever_outlined,
+                                size: 18),
+                            label: const Text('清空本地保险库'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class BackupSettingsScreen extends StatefulWidget {
+  final VaultController controller;
+
+  const BackupSettingsScreen({super.key, required this.controller});
+
+  @override
+  State<BackupSettingsScreen> createState() => _BackupSettingsScreenState();
+}
+
+class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
   Future<void> _exportFile() async {
     final payload = await widget.controller.exportEncryptedPayload();
     final stamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
@@ -160,532 +872,62 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  Future<void> _changeMasterPasswordDialog() async {
-    final oldCtrl = TextEditingController();
-    final newCtrl = TextEditingController();
-    final confirmCtrl = TextEditingController();
-    String? err;
-
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialog) => AlertDialog(
-          title: const Text('更改主密码'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: oldCtrl,
-                obscureText: true,
-                decoration: const InputDecoration(labelText: '当前主密码'),
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('离线加密备份与恢复')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '本应用已完全移除云端同步与网络权限，全部数据仅存本地。导出的 .prism 文件或文本采用 PBKDF2 + AES-256-GCM 端到端加密，可离线安全保管。',
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.5,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.tonalIcon(
+                        onPressed: _exportFile,
+                        icon:
+                            const Icon(Icons.file_download_outlined, size: 18),
+                        label: const Text('导出 .prism 文件'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _copyBackupPayload,
+                        icon: const Icon(Icons.copy_all_rounded, size: 18),
+                        label: const Text('复制加密备份文本'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _importBackupFile,
+                        icon: const Icon(Icons.file_upload_outlined, size: 18),
+                        label: const Text('导入 .prism 文件'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _importPastedBackup,
+                        icon: const Icon(Icons.paste_rounded, size: 18),
+                        label: const Text('粘贴文本恢复'),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: newCtrl,
-                obscureText: true,
-                decoration: const InputDecoration(labelText: '新主密码（至少 6 位）'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: confirmCtrl,
-                obscureText: true,
-                decoration: const InputDecoration(labelText: '确认新主密码'),
-              ),
-              if (err != null) ...[
-                const SizedBox(height: 10),
-                Text(
-                  err!,
-                  style: TextStyle(color: Theme.of(ctx).colorScheme.error),
-                ),
-              ],
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('取消'),
             ),
-            FilledButton(
-              onPressed: () async {
-                if (newCtrl.text.length < 6) {
-                  setDialog(() => err = '新主密码至少需要 6 位');
-                  return;
-                }
-                if (newCtrl.text != confirmCtrl.text) {
-                  setDialog(() => err = '两次新密码不一致');
-                  return;
-                }
-                try {
-                  await widget.controller.changeMasterPassword(
-                    oldCtrl.text,
-                    newCtrl.text,
-                  );
-                  if (ctx.mounted) Navigator.of(ctx).pop();
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('主密码已更新并重新加密保险库')),
-                    );
-                  }
-                } on VaultDecryptionException catch (e) {
-                  setDialog(() => err = e.message);
-                }
-              },
-              child: const Text('确认修改'),
-            ),
-          ],
-        ),
-      ),
-    );
-    oldCtrl.dispose();
-    newCtrl.dispose();
-    confirmCtrl.dispose();
-  }
-
-  Future<void> _confirmWipeVault() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('清空本地保险库？'),
-        content: const Text(
-          '这将永久删除本设备上的本地加密保险库。请确保你已导出 .prism 离线备份！',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.error,
-            ),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('确认清空'),
           ),
         ],
       ),
-    );
-    if (confirmed == true) {
-      await widget.controller.wipeLocalVault();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final ctrl = widget.controller;
-    final prefs = ctrl.prefs;
-    final scheme = Theme.of(context).colorScheme;
-    final clampedScale = prefs.textScaleFactor.clamp(0.85, 1.20).toDouble();
-
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        widget.topInset + 8,
-        16,
-        widget.bottomInset + 28,
-      ),
-      children: [
-        // 1. Appearance, Dynamic HCT Theme & FlClash Liquid Glass Card
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.palette_outlined,
-                        color: scheme.primary, size: 22),
-                    const SizedBox(width: 8),
-                    const Text(
-                      '外观与液态玻璃',
-                      style:
-                          TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                const _SectionLabel('主题风格'),
-                const SizedBox(height: 6),
-                pui.SegmentedControl<AppThemePreference>(
-                  segments: const [
-                    (AppThemePreference.light, '简约白'),
-                    (AppThemePreference.dark, '暗夜模式'),
-                    (AppThemePreference.system, '跟随系统'),
-                  ],
-                  value: prefs.theme,
-                  onChanged: (v) => ctrl.updatePreferences(
-                    prefs.copyWith(theme: v),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                _PrismSwitchRow(
-                  title: '纯黑暗夜模式 (AMOLED)',
-                  subtitle: '暗夜模式下使用纯黑背景与更深层级对比',
-                  value: prefs.pureBlack,
-                  onChanged: (v) => ctrl.updatePreferences(
-                    prefs.copyWith(pureBlack: v),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                const _SectionLabel('主题强调色'),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: PrismTheme.presetSeedColors.map((preset) {
-                    final selected = prefs.primaryColorValue == preset.value;
-                    final color = Color(preset.value);
-                    return Tooltip(
-                      message: preset.label,
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: () => ctrl.updatePreferences(
-                          prefs.copyWith(primaryColorValue: preset.value),
-                        ),
-                        child: Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: color,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: selected
-                                  ? scheme.onSurface
-                                  : scheme.outline.withValues(alpha: 0.6),
-                              width: selected ? 2.4 : 1,
-                            ),
-                            boxShadow: selected
-                                ? [
-                                    BoxShadow(
-                                      color: color.withValues(alpha: 0.36),
-                                      blurRadius: 8,
-                                    ),
-                                  ]
-                                : null,
-                          ),
-                          child: selected
-                              ? const Icon(
-                                  Icons.check_rounded,
-                                  color: Colors.white,
-                                  size: 18,
-                                )
-                              : null,
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 14),
-                const _SectionLabel('配色风格'),
-                const SizedBox(height: 6),
-                pui.SegmentedControl<ColorStylePreference>(
-                  segments: const [
-                    (ColorStylePreference.vivid, '鲜明'),
-                    (ColorStylePreference.tinted, '微醺'),
-                    (ColorStylePreference.soft, '柔和'),
-                    (ColorStylePreference.monochrome, '极简灰'),
-                  ],
-                  value: prefs.colorStyle,
-                  onChanged: (v) => ctrl.updatePreferences(
-                    prefs.copyWith(colorStyle: v),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                const _SectionLabel('液态玻璃质感'),
-                const SizedBox(height: 6),
-                pui.SegmentedControl<LiquidGlassPreference>(
-                  segments: const [
-                    (LiquidGlassPreference.off, '关闭'),
-                    (LiquidGlassPreference.standard, '标准'),
-                    (LiquidGlassPreference.ultra, '极致'),
-                  ],
-                  value: prefs.liquidGlass,
-                  onChanged: (v) => ctrl.updatePreferences(
-                    prefs.copyWith(liquidGlass: v),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '参考 FlClash 同款实时折射玻璃，低配设备可切至标准或关闭',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                const _SectionLabel('底部导航栏样式'),
-                const SizedBox(height: 6),
-                pui.SegmentedControl<bool>(
-                  segments: const [
-                    (true, '悬浮玻璃底栏'),
-                    (false, '经典停靠底栏'),
-                  ],
-                  value: prefs.floatingNavigationBar,
-                  onChanged: (v) => ctrl.updatePreferences(
-                    prefs.copyWith(floatingNavigationBar: v),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                const _SectionLabel('标签切换动效'),
-                const SizedBox(height: 6),
-                pui.SegmentedControl<TabTransitionPreference>(
-                  segments: const [
-                    (TabTransitionPreference.fade, '柔和淡入'),
-                    (TabTransitionPreference.slide, '平滑动效'),
-                    (TabTransitionPreference.none, '无动画'),
-                  ],
-                  value: prefs.tabAnimation,
-                  onChanged: (v) => ctrl.updatePreferences(
-                    prefs.copyWith(tabAnimation: v),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    const Expanded(child: _SectionLabel('界面字号缩放')),
-                    Text(
-                      '${(clampedScale * 100).round()}%',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: scheme.primary,
-                      ),
-                    ),
-                    if ((clampedScale - 1.0).abs() > 0.01) ...[
-                      const SizedBox(width: 6),
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                        ),
-                        onPressed: () => ctrl.updatePreferences(
-                          prefs.copyWith(textScaleFactor: 1.0),
-                        ),
-                        child: const Text('重置'),
-                      ),
-                    ],
-                  ],
-                ),
-                Slider(
-                  min: 0.85,
-                  max: 1.20,
-                  divisions: 7,
-                  value: clampedScale,
-                  label: '${(clampedScale * 100).round()}%',
-                  onChanged: (v) => ctrl.updatePreferences(
-                    prefs.copyWith(textScaleFactor: v),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // 2. Security & Privacy Card
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Row(
-                  children: [
-                    Icon(Icons.security_update_good_outlined,
-                        color: PrismColors.emeraldAccent, size: 22),
-                    SizedBox(width: 8),
-                    Text(
-                      '安全与隐私策略',
-                      style:
-                          TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                DropdownButtonFormField<int>(
-                  initialValue: prefs.autoLockMinutes,
-                  decoration: const InputDecoration(labelText: '切后台自动锁定'),
-                  items: const [
-                    DropdownMenuItem(value: 1, child: Text('1 分钟后自动锁定')),
-                    DropdownMenuItem(value: 5, child: Text('5 分钟后自动锁定')),
-                    DropdownMenuItem(value: 15, child: Text('15 分钟后自动锁定')),
-                    DropdownMenuItem(value: 0, child: Text('不自动锁定')),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) {
-                      ctrl.updatePreferences(
-                        prefs.copyWith(autoLockMinutes: v),
-                      );
-                    }
-                  },
-                ),
-                const SizedBox(height: 8),
-                _PrismSwitchRow(
-                  title: '系统生物识别解锁（指纹 / 面容）',
-                  subtitle: ctrl.biometricAvailable
-                      ? (ctrl.biometricEnabled
-                          ? '已绑定系统硬件密钥库，可快速解密进入'
-                          : '点击开启以绑定本机指纹或面容')
-                      : '当前设备暂不支持或未录入系统生物识别',
-                  value: ctrl.biometricEnabled,
-                  onChanged: !ctrl.biometricAvailable
-                      ? null
-                      : (v) async {
-                          if (v) {
-                            final res = await ctrl.enableBiometricUnlock();
-                            if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  res.ok
-                                      ? '已开启系统生物识别解锁'
-                                      : (res.message.isNotEmpty
-                                          ? res.message
-                                          : '未能开启生物识别'),
-                                ),
-                              ),
-                            );
-                          } else {
-                            await ctrl.disableBiometricUnlock();
-                            if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('已关闭系统生物识别解锁')),
-                            );
-                          }
-                        },
-                ),
-                if (ctrl.biometricEnabled)
-                  _PrismSwitchRow(
-                    title: '打开锁定页时自动唤起生物识别',
-                    value: prefs.biometricAutoPrompt,
-                    onChanged: (v) => ctrl.updatePreferences(
-                      prefs.copyWith(biometricAutoPrompt: v),
-                    ),
-                  ),
-                _PrismSwitchRow(
-                  title: '防截屏与多任务预览保护',
-                  subtitle: '阻止系统截图与后台多任务预览泄露敏感信息（Android）',
-                  value: prefs.preventScreenshots,
-                  onChanged: (v) => ctrl.updatePreferences(
-                    prefs.copyWith(preventScreenshots: v),
-                  ),
-                ),
-                _PrismSwitchRow(
-                  title: '默认开启敏感字段隐私遮罩',
-                  value: prefs.defaultPrivacyMask,
-                  onChanged: (v) => ctrl.updatePreferences(
-                    prefs.copyWith(defaultPrivacyMask: v),
-                  ),
-                ),
-                _PrismSwitchRow(
-                  title: '复制敏感字段 30 秒后自动清空剪贴板',
-                  value: prefs.autoClearClipboard,
-                  onChanged: (v) => ctrl.updatePreferences(
-                    prefs.copyWith(autoClearClipboard: v),
-                  ),
-                ),
-                const Divider(height: 24),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 8,
-                  children: [
-                    FilledButton.tonalIcon(
-                      onPressed: _changeMasterPasswordDialog,
-                      icon: const Icon(Icons.password_rounded, size: 18),
-                      label: const Text('更改主密码'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        await ctrl.loadSampleData();
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('已导入示例资产与关联数据')),
-                        );
-                      },
-                      icon: const Icon(Icons.auto_awesome_outlined, size: 18),
-                      label: const Text('补充示例数据'),
-                    ),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: scheme.error,
-                      ),
-                      onPressed: _confirmWipeVault,
-                      icon: const Icon(Icons.delete_forever_outlined, size: 18),
-                      label: const Text('清空本地保险库'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // 3. Offline Encrypted Backup & Restore (.prism)
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.backup_outlined, color: scheme.primary, size: 22),
-                    const SizedBox(width: 8),
-                    const Text(
-                      '离线加密备份与恢复 (.prism)',
-                      style:
-                          TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '本应用已完全移除云端同步与网络权限，全部数据仅存本地。导出的 .prism 文件或文本采用 PBKDF2 + AES-256-GCM 端到端加密，可离线安全保管。',
-                  style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
-                ),
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 8,
-                  children: [
-                    FilledButton.tonalIcon(
-                      onPressed: _exportFile,
-                      icon: const Icon(Icons.file_download_outlined, size: 18),
-                      label: const Text('导出 .prism 文件'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _copyBackupPayload,
-                      icon: const Icon(Icons.copy_all_rounded, size: 18),
-                      label: const Text('复制加密备份文本'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _importBackupFile,
-                      icon: const Icon(Icons.file_upload_outlined, size: 18),
-                      label: const Text('导入 .prism 文件'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _importPastedBackup,
-                      icon: const Icon(Icons.paste_rounded, size: 18),
-                      label: const Text('粘贴文本恢复'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        Center(
-          child: Text(
-            '棱镜纯本地保险库 rev #${ctrl.document?.revision ?? 1} · ${ctrl.activeItems.length} 项资产 · ${ctrl.activeLinks.length} 条关联',
-            style: TextStyle(
-              fontSize: 12,
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

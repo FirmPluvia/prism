@@ -46,7 +46,7 @@ class _InMemoryVaultStorage implements VaultStorage {
 
 void main() {
   testWidgets(
-      'Light theme default, zero WebDAV, DeveloperKey, FlClash nav toggle, Graph controls & Vault flow',
+      'Clean onboarding without sample switch, Settings sub-pages, 2FA page, quick-fill, background shield & nav toggle',
       (WidgetTester tester) async {
     // 1. Mobile viewport (390x844)
     tester.view.physicalSize = const Size(390, 844);
@@ -70,7 +70,6 @@ void main() {
     );
     await controller.init();
 
-    // Default theme must be light and Liquid Glass ultra
     expect(controller.themeMode, ThemeMode.light);
     expect(controller.prefs.liquidGlass, LiquidGlassPreference.ultra);
     expect(controller.prefs.floatingNavigationBar, isTrue);
@@ -78,14 +77,12 @@ void main() {
     await tester.pumpWidget(PrismApp(controller: controller));
     await tester.pumpAndSettle();
 
-    // Root LiquidGlassHost mounted
     expect(find.byType(pui.LiquidGlassHost), findsOneWidget);
-
-    // Onboarding lock screen visible
     expect(find.text('棱镜 · Prism'), findsOneWidget);
     expect(find.text('创建并进入保险库'), findsOneWidget);
+    // Sample data switch must NOT appear on onboarding screen
+    expect(find.textContaining('预置演示资产'), findsNothing);
 
-    // Enter strong master password & confirm
     final fields = find.byType(TextField);
     await tester.enterText(fields.at(0), 'VelvetK9#Falcon22');
     await tester.enterText(fields.at(1), 'VelvetK9#Falcon22');
@@ -94,26 +91,85 @@ void main() {
     await tester.tap(find.text('创建并进入保险库'));
     await tester.pumpAndSettle();
 
-    // Should unlock into MainShell without PrismLogo in top bar and with floating NavigationDock
+    // New vault starts empty without sample items
     expect(find.byType(PrismLogo), findsNothing);
     expect(find.byType(pui.NavigationDock), findsOneWidget);
-    expect(find.text('Google 主力邮箱'), findsOneWidget);
-    expect(find.text('Giffgaff 英国保号 eSIM'), findsOneWidget);
-    expect(find.byIcon(Icons.sort_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.copy_rounded), findsWidgets);
+    expect(controller.activeItems, isEmpty);
 
-    // Verify DeveloperKey sample item exists in vault list
-    final vaultScrollable = find
-        .byWidgetPredicate(
-          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-        )
-        .first;
-    await tester.scrollUntilVisible(
-      find.text('GitHub 部署 SSH 密钥'),
-      240,
-      scrollable: vaultScrollable,
-    );
-    expect(find.text('GitHub 部署 SSH 密钥'), findsOneWidget);
+    // Background lifecycle should show privacy shield overlay and hide on resume
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(find.text('隐私保护已开启，后台预览已隐藏'), findsOneWidget);
+    expect(find.byIcon(Icons.shield_rounded), findsOneWidget);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('隐私保护已开启，后台预览已隐藏'), findsNothing);
+
+    // Navigate to Settings tab -> verify multi-page structure & bottom sample button
+    await tester.tap(find.text('设置').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('WebDAV'), findsNothing);
+    expect(find.text('外观与液态玻璃'), findsOneWidget);
+    expect(find.text('安全与隐私策略'), findsOneWidget);
+    expect(find.text('离线加密备份与恢复 (.prism)'), findsOneWidget);
+    expect(find.text('开启示例数据'), findsOneWidget);
+
+    // Enable sample data from Settings bottom button
+    await tester.tap(find.text('开启示例数据'));
+    await tester.pumpAndSettle();
+    expect(controller.activeItems, isNotEmpty);
+
+    // Open Appearance secondary page and test nav bar + tab animation toggles
+    await tester.tap(find.text('外观与液态玻璃'));
+    await tester.pumpAndSettle();
+    expect(find.text('纯黑暗夜模式 (AMOLED)'), findsOneWidget);
+    expect(find.text('配色风格'), findsOneWidget);
+    expect(find.text('液态玻璃质感'), findsOneWidget);
+    expect(find.text('底部导航栏样式'), findsOneWidget);
+
+    await tester.tap(find.text('平滑动效'));
+    await tester.pumpAndSettle();
+    expect(controller.prefs.tabAnimation, TabTransitionPreference.slide);
+
+    await tester.tap(find.text('经典停靠底栏'));
+    await tester.pumpAndSettle();
+    expect(controller.prefs.floatingNavigationBar, isFalse);
+
+    // Return to Settings hub and verify docked NavigationBar is active
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(pui.NavigationDock), findsNothing);
+    expect(find.byType(pui.NavigationBar), findsOneWidget);
+
+    // Switch back to floating dock
+    await tester.tap(find.text('外观与液态玻璃'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('悬浮玻璃底栏'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(pui.NavigationDock), findsOneWidget);
+    expect(find.byType(pui.NavigationBar), findsNothing);
+
+    // Open Security secondary page
+    await tester.tap(find.text('安全与隐私策略'));
+    await tester.pumpAndSettle();
+    expect(find.text('防截屏与多任务预览保护'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // Navigate to Tools tab and open dedicated 2FA Authenticator page
+    await tester.tap(find.text('安全工具').first);
+    await tester.pumpAndSettle();
+    expect(find.text('保险库安全与保号体检'), findsOneWidget);
+    expect(find.text('进入 2FA 动态授权页'), findsOneWidget);
+
+    await tester.tap(find.text('进入 2FA 动态授权页'));
+    await tester.pumpAndSettle();
+    expect(find.text('2FA 动态授权码'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     // Navigate to Graph tab and verify aligned SegmentedControl & Relation label pill
     await tester.tap(find.text('图谱').first);
@@ -128,70 +184,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.label_off_outlined), findsOneWidget);
 
-    // Navigate to Tools tab
-    await tester.tap(find.text('安全工具').first);
+    // Navigate to Vault, verify DeveloperKey sample item, and open editor
+    await tester.tap(find.text('资产库').first);
     await tester.pumpAndSettle();
-    expect(find.text('保险库安全与保号体检'), findsOneWidget);
-    expect(find.textContaining('开发密钥'), findsWidgets);
-
-    // Navigate to Settings tab: zero WebDAV, rich FlClash appearance controls, dual-mode bottom nav
-    await tester.tap(find.text('设置').first);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('WebDAV'), findsNothing);
-    expect(find.text('外观与液态玻璃'), findsOneWidget);
-    expect(find.text('纯黑暗夜模式 (AMOLED)'), findsOneWidget);
-    expect(find.text('配色风格'), findsOneWidget);
-
-    final settingsScrollable = find
+    expect(find.text('Google 主力邮箱'), findsOneWidget);
+    final vaultScrollable = find
         .byWidgetPredicate(
           (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
         )
         .first;
     await tester.scrollUntilVisible(
-      find.text('液态玻璃质感'),
+      find.text('GitHub 部署 SSH 密钥'),
       240,
-      scrollable: settingsScrollable,
+      scrollable: vaultScrollable,
     );
-    expect(find.text('液态玻璃质感'), findsOneWidget);
+    expect(find.text('GitHub 部署 SSH 密钥'), findsOneWidget);
 
-    await tester.scrollUntilVisible(
-      find.text('底部导航栏样式'),
-      80,
-      scrollable: settingsScrollable,
-    );
-    expect(find.text('底部导航栏样式'), findsOneWidget);
-    await tester.ensureVisible(find.text('经典停靠底栏'));
-    await tester.pumpAndSettle();
-
-    // Toggle docked NavigationBar on and back to floating NavigationDock
-    await tester.tap(find.text('经典停靠底栏'));
-    await tester.pumpAndSettle();
-    expect(find.byType(pui.NavigationDock), findsNothing);
-    expect(find.byType(pui.NavigationBar), findsOneWidget);
-
-    await tester.ensureVisible(find.text('悬浮玻璃底栏'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('悬浮玻璃底栏'));
-    await tester.pumpAndSettle();
-    expect(find.byType(pui.NavigationDock), findsOneWidget);
-    expect(find.byType(pui.NavigationBar), findsNothing);
-
-    await tester.scrollUntilVisible(
-      find.text('防截屏与多任务预览保护'),
-      240,
-      scrollable: settingsScrollable,
-    );
-    expect(find.text('防截屏与多任务预览保护'), findsOneWidget);
-
-    // Navigate back to Vault and open editor (verify icon-only picker trigger & DeveloperKey chip)
-    await tester.tap(find.text('资产库').first);
-    await tester.pumpAndSettle();
     await tester.tap(find.text('新增资产'));
     await tester.pumpAndSettle();
 
     expect(find.text('开发密钥'), findsWidgets);
     expect(find.text('选择应用图标'), findsNothing);
     expect(find.byIcon(Icons.apps_rounded), findsWidgets);
+    // Quick-pick suffix icons for existing email and phone are available
+    expect(find.byIcon(Icons.alternate_email_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.phone_iphone_rounded), findsOneWidget);
 
     await tester.enterText(
       find.widgetWithText(TextFormField, '资产名称 *'),
@@ -257,22 +274,19 @@ void main() {
     await tester.tap(find.text('创建并进入保险库'));
     await tester.pumpAndSettle();
 
-    // First-time biometric opt-in dialog should appear cleanly in MainShell
     expect(find.text('开启生物识别解锁？'), findsOneWidget);
     await tester.tap(find.text('立即开启'));
     await tester.pumpAndSettle();
     expect(controller.biometricEnabled, isTrue);
 
-    // Tap manual lock button in TopBar — must stay locked (not auto-bounce unlock)
     await tester.tap(find.byIcon(Icons.lock_outline_rounded));
     await tester.pumpAndSettle();
     expect(controller.isUnlocked, isFalse);
     expect(find.text('指纹 / 面容解锁'), findsOneWidget);
 
-    // Tap biometric unlock button — should unlock vault
     await tester.tap(find.text('指纹 / 面容解锁'));
     await tester.pumpAndSettle();
     expect(controller.isUnlocked, isTrue);
-    expect(find.text('Google 主力邮箱'), findsOneWidget);
+    expect(find.byType(pui.NavigationDock), findsOneWidget);
   });
 }

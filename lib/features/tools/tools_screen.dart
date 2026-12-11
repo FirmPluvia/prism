@@ -10,6 +10,7 @@ import '../../widgets/asset_avatar.dart';
 import '../../widgets/password_generator_sheet.dart';
 import '../../widgets/totp_code_card.dart';
 import '../vault/asset_detail_screen.dart';
+import 'totp_authenticator_screen.dart';
 
 class ToolsScreen extends StatelessWidget {
   final VaultController controller;
@@ -30,6 +31,14 @@ class ToolsScreen extends StatelessWidget {
           controller: controller,
           itemId: item.id,
         ),
+      ),
+    );
+  }
+
+  void _openTotpAuthenticator(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => TotpAuthenticatorScreen(controller: controller),
       ),
     );
   }
@@ -135,6 +144,65 @@ class ToolsScreen extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Quick Entry to 2FA Authenticator Page
+        Card(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(22),
+            onTap: () => _openTotpAuthenticator(context),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: PrismColors.emeraldAccent.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: const Icon(
+                      Icons.security_rounded,
+                      color: PrismColors.emeraldAccent,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          '进入 2FA 动态授权页',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          totpItems.isEmpty
+                              ? '集中查看与搜索所有 TOTP 实时验证码'
+                              : '共 ${totpItems.length} 项实时动态令牌，点击一键查看并复制',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.tonal(
+                    onPressed: () => _openTotpAuthenticator(context),
+                    child: const Text('打开'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -405,15 +473,21 @@ class ToolsScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
+                Row(
                   children: [
-                    Icon(Icons.security_rounded,
+                    const Icon(Icons.security_rounded,
                         color: PrismColors.emeraldAccent, size: 20),
-                    SizedBox(width: 8),
-                    Text(
-                      '2FA 动态验证码总览',
-                      style:
-                          TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        '2FA 动态验证码总览',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 15),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => _openTotpAuthenticator(context),
+                      child: const Text('授权页'),
                     ),
                   ],
                 ),

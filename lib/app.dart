@@ -22,6 +22,7 @@ class PrismApp extends StatefulWidget {
 class _PrismAppState extends State<PrismApp> with WidgetsBindingObserver {
   late final VaultController _controller;
   late final bool _ownsController;
+  bool _inBackground = false;
 
   @override
   void initState() {
@@ -39,8 +40,14 @@ class _PrismAppState extends State<PrismApp> with WidgetsBindingObserver {
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive ||
         state == AppLifecycleState.hidden) {
+      if (!_inBackground && mounted) {
+        setState(() => _inBackground = true);
+      }
       _controller.onAppPaused();
     } else if (state == AppLifecycleState.resumed) {
+      if (_inBackground && mounted) {
+        setState(() => _inBackground = false);
+      }
       _controller.onAppResumed();
     }
   }
@@ -112,7 +119,27 @@ class _PrismAppState extends State<PrismApp> with WidgetsBindingObserver {
                               glassQuality ?? pui.LiquidGlassQuality.standard,
                           child: pui.LiquidGlassHost(
                             enabled: glassEnabled,
-                            child: child ?? const SizedBox.shrink(),
+                            child: Stack(
+                              children: [
+                                child ?? const SizedBox.shrink(),
+                                if (_inBackground)
+                                  Positioned.fill(
+                                    child: _PrivacyShieldOverlay(
+                                      isDark: isDark,
+                                      backgroundColor: Theme.of(context)
+                                          .scaffoldBackgroundColor,
+                                      primaryColor:
+                                          Theme.of(context).colorScheme.primary,
+                                      onSurface: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface,
+                                      onSurfaceVariant: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -140,6 +167,79 @@ class _PrismAppState extends State<PrismApp> with WidgetsBindingObserver {
                   : VaultLockScreen(controller: _controller)),
         );
       },
+    );
+  }
+}
+
+class _PrivacyShieldOverlay extends StatelessWidget {
+  final bool isDark;
+  final Color backgroundColor;
+  final Color primaryColor;
+  final Color onSurface;
+  final Color onSurfaceVariant;
+
+  const _PrivacyShieldOverlay({
+    required this.isDark,
+    required this.backgroundColor,
+    required this.primaryColor,
+    required this.onSurface,
+    required this.onSurfaceVariant,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: PrismTheme.overlayStyle(isDark: isDark),
+      sized: false,
+      child: Material(
+        color: backgroundColor,
+        child: SafeArea(
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 84,
+                  height: 84,
+                  decoration: ShapeDecoration(
+                    color: primaryColor.withValues(alpha: 0.12),
+                    shape: RoundedSuperellipseBorder(
+                      borderRadius: BorderRadius.circular(26),
+                      side: BorderSide(
+                        color: primaryColor.withValues(alpha: 0.28),
+                        width: 1.2,
+                      ),
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.shield_rounded,
+                    size: 42,
+                    color: primaryColor,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  '棱镜 · Prism',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: onSurface,
+                    letterSpacing: -0.4,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '隐私保护已开启，后台预览已隐藏',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

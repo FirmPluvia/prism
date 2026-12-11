@@ -13,7 +13,7 @@ class InstalledAppInfo {
 
 class InstalledAppsService {
   static const MethodChannel _channel =
-      MethodChannel('dev.prism.vault/installed_apps');
+      MethodChannel('starx.app.prism/installed_apps');
 
   static final InstalledAppsService instance = InstalledAppsService();
 

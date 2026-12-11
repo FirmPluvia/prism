@@ -877,6 +877,23 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
                     children: [
                       Row(
                         children: [
+                          Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(
+                              Icons.hub_outlined,
+                              size: 18,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
                           const Expanded(
                             child: Text(
                               '立即建立资产关联（可选）',
@@ -886,7 +903,7 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
                               ),
                             ),
                           ),
-                          TextButton.icon(
+                          FilledButton.tonalIcon(
                             onPressed: () async {
                               final picked = await showLinkPickerDialog(
                                 context,
@@ -903,10 +920,15 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
                           ),
                         ],
                       ),
+                      const SizedBox(height: 10),
                       if (_pendingLinks.isEmpty)
-                        const Text(
+                        Text(
                           '可在保存时直接绑定手机 eSIM、银行卡或授权邮箱。',
-                          style: TextStyle(fontSize: 12.5),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
                         )
                       else
                         ..._pendingLinks.asMap().entries.map((entry) {
@@ -915,18 +937,84 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
                           final label = p.customLabel.isNotEmpty
                               ? p.customLabel
                               : p.relationType.forwardLabel;
-                          return ListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            leading: Icon(p.targetItem.category.icon,
-                                color: p.targetItem.category.accentColor),
-                            title: Text('${p.targetItem.title} ($label)'),
-                            subtitle:
-                                p.note.isEmpty ? null : Text(p.note),
-                            trailing: IconButton(
-                              icon: const Icon(Icons.close_rounded, size: 18),
-                              onPressed: () =>
-                                  setState(() => _pendingLinks.removeAt(idx)),
+                          final scheme = Theme.of(context).colorScheme;
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
+                            decoration: ShapeDecoration(
+                              color: scheme.surface,
+                              shape: RoundedSuperellipseBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                side: BorderSide(color: scheme.outline),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                AssetAvatar(
+                                  item: p.targetItem,
+                                  size: 36,
+                                  borderRadius: 10,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        p.targetItem.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 13.5,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 4,
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 7,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: scheme.primary
+                                                  .withValues(alpha: 0.10),
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
+                                            ),
+                                            child: Text(
+                                              label,
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color: scheme.primary,
+                                              ),
+                                            ),
+                                          ),
+                                          if (p.note.isNotEmpty)
+                                            Text(
+                                              p.note,
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                color: scheme.onSurfaceVariant,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.close_rounded, size: 18),
+                                  onPressed: () => setState(
+                                    () => _pendingLinks.removeAt(idx),
+                                  ),
+                                ),
+                              ],
                             ),
                           );
                         }),
@@ -938,6 +1026,114 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  List<({String value, String source})> _collectExistingEmails() {
+    final seen = <String>{};
+    final out = <({String value, String source})>[];
+    for (final item in widget.controller.activeItems) {
+      String? email;
+      if (item.category == AssetCategory.account) {
+        email = item.accountDetails.email;
+      } else if (item.category == AssetCategory.appIdentity) {
+        email = item.appIdentityDetails.email;
+      }
+      final trimmed = email?.trim() ?? '';
+      if (trimmed.isNotEmpty && seen.add(trimmed)) {
+        out.add((value: trimmed, source: item.title));
+      }
+    }
+    return out;
+  }
+
+  List<({String value, String source})> _collectExistingPhones() {
+    final seen = <String>{};
+    final out = <({String value, String source})>[];
+    for (final item in widget.controller.activeItems) {
+      String? phone;
+      switch (item.category) {
+        case AssetCategory.esim:
+          phone = item.esimDetails.phoneNumber;
+        case AssetCategory.account:
+          phone = item.accountDetails.phone;
+        case AssetCategory.bankCard:
+          phone = item.bankCardDetails.boundPhone;
+        case AssetCategory.appIdentity:
+          phone = item.appIdentityDetails.phone;
+        case AssetCategory.developerKey:
+        case AssetCategory.custom:
+          phone = null;
+      }
+      final trimmed = phone?.trim() ?? '';
+      if (trimmed.isNotEmpty && seen.add(trimmed)) {
+        out.add((value: trimmed, source: item.title));
+      }
+    }
+    return out;
+  }
+
+  List<({String value, String source})> _collectExistingProviders() {
+    final seen = <String>{};
+    final out = <({String value, String source})>[];
+    for (final item in widget.controller.activeItems) {
+      if (item.category == AssetCategory.developerKey) {
+        final p = item.developerKeyDetails.provider.trim();
+        if (p.isNotEmpty && seen.add(p)) {
+          out.add((value: p, source: item.title));
+        }
+      }
+    }
+    return out;
+  }
+
+  Widget? _buildQuickPickSuffix({
+    required String title,
+    required List<({String value, String source})> options,
+    required TextEditingController target,
+    IconData icon = Icons.playlist_add_rounded,
+  }) {
+    if (options.isEmpty) return null;
+    return IconButton(
+      tooltip: '从已有资产中填入$title',
+      icon: Icon(icon, size: 20),
+      onPressed: () async {
+        final picked = await showModalBottomSheet<String>(
+          context: context,
+          showDragHandle: true,
+          builder: (ctx) => SafeArea(
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+              children: [
+                Text(
+                  '选择已有$title',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                ...options.map(
+                  (opt) => ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+                    leading: Icon(icon, size: 20),
+                    title: Text(
+                      opt.value,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text('来自「${opt.source}」'),
+                    onTap: () => Navigator.of(ctx).pop(opt.value),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        if (picked != null && mounted) {
+          setState(() => target.text = picked);
+        }
+      },
     );
   }
 
@@ -1015,13 +1211,29 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
             TextFormField(
               controller: _accEmailCtrl,
               keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(labelText: '绑定邮箱'),
+              decoration: InputDecoration(
+                labelText: '绑定邮箱',
+                suffixIcon: _buildQuickPickSuffix(
+                  title: '邮箱',
+                  options: _collectExistingEmails(),
+                  target: _accEmailCtrl,
+                  icon: Icons.alternate_email_rounded,
+                ),
+              ),
             ),
             const SizedBox(height: 10),
             TextFormField(
               controller: _accPhoneCtrl,
               keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: '绑定手机号'),
+              decoration: InputDecoration(
+                labelText: '绑定手机号',
+                suffixIcon: _buildQuickPickSuffix(
+                  title: '手机号',
+                  options: _collectExistingPhones(),
+                  target: _accPhoneCtrl,
+                  icon: Icons.phone_iphone_rounded,
+                ),
+              ),
             ),
             const SizedBox(height: 10),
             TextFormField(
@@ -1212,7 +1424,16 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
             const SizedBox(height: 10),
             TextFormField(
               controller: _cardPhoneCtrl,
-              decoration: const InputDecoration(labelText: '银行预留手机号'),
+              keyboardType: TextInputType.phone,
+              decoration: InputDecoration(
+                labelText: '银行预留手机号',
+                suffixIcon: _buildQuickPickSuffix(
+                  title: '手机号',
+                  options: _collectExistingPhones(),
+                  target: _cardPhoneCtrl,
+                  icon: Icons.phone_iphone_rounded,
+                ),
+              ),
             ),
             const SizedBox(height: 10),
             TextFormField(
@@ -1419,12 +1640,30 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
             const SizedBox(height: 10),
             TextFormField(
               controller: _appEmailCtrl,
-              decoration: const InputDecoration(labelText: '绑定邮箱'),
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(
+                labelText: '绑定邮箱',
+                suffixIcon: _buildQuickPickSuffix(
+                  title: '邮箱',
+                  options: _collectExistingEmails(),
+                  target: _appEmailCtrl,
+                  icon: Icons.alternate_email_rounded,
+                ),
+              ),
             ),
             const SizedBox(height: 10),
             TextFormField(
               controller: _appPhoneCtrl,
-              decoration: const InputDecoration(labelText: '绑定手机号'),
+              keyboardType: TextInputType.phone,
+              decoration: InputDecoration(
+                labelText: '绑定手机号',
+                suffixIcon: _buildQuickPickSuffix(
+                  title: '手机号',
+                  options: _collectExistingPhones(),
+                  target: _appPhoneCtrl,
+                  icon: Icons.phone_iphone_rounded,
+                ),
+              ),
             ),
             const SizedBox(height: 10),
             TextFormField(
@@ -1551,8 +1790,14 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
             const SizedBox(height: 10),
             TextFormField(
               controller: _devProviderCtrl,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: '平台 / 服务商（如：GitHub / 阿里云 / OpenAI）',
+                suffixIcon: _buildQuickPickSuffix(
+                  title: '平台 / 服务商',
+                  options: _collectExistingProviders(),
+                  target: _devProviderCtrl,
+                  icon: Icons.dns_outlined,
+                ),
               ),
             ),
             const SizedBox(height: 10),

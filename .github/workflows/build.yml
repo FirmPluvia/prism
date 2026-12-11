@@ -48,24 +48,25 @@ jobs:
         with:
           channel: 'stable'
           cache: true
-      - name: Configure optional Android release signing
+      - name: Configure Android release signing (use repo secrets, fallback to debug)
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/release-keystore.jks
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] && [ -n "${ANDROID_KEYSTORE_PASSWORD:-}" ] && [ -n "${ANDROID_KEY_ALIAS:-}" ] && [ -n "${ANDROID_KEY_PASSWORD:-}" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > android/app/release-keystore.jks
             cat > android/key.properties <<EOF
           storePassword=${ANDROID_KEYSTORE_PASSWORD}
           keyPassword=${ANDROID_KEY_PASSWORD}
           keyAlias=${ANDROID_KEY_ALIAS}
           storeFile=release-keystore.jks
           EOF
-            echo "Configured release signing keystore."
+            echo "Configured repository release signing keystore."
           else
-            echo "No ANDROID_KEYSTORE_BASE64 secret configured; falling back to debug signing."
+            rm -f android/key.properties android/app/release-keystore.jks
+            echo "Repository signing secrets not set; falling back to debug signing."
           fi
       - name: Install dependencies
         run: flutter pub get

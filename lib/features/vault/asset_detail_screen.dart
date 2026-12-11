@@ -368,94 +368,87 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.hub_outlined,
-                              color: PrismColors.indigoAccent, size: 20),
-                          const SizedBox(width: 8),
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: scheme.primary.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(
+                              Icons.hub_outlined,
+                              color: scheme.primary,
+                              size: 19,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
                           Expanded(
-                            child: Text(
-                              '关联资产 (${links.length})',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 15,
-                              ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '关联资产 (${links.length})',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                                Text(
+                                  '点击任意关联项可跳转详情或分析影响',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                           FilledButton.tonalIcon(
                             onPressed: () => _addLink(item),
                             icon: const Icon(Icons.add_link_rounded, size: 18),
-                            label: const Text('添加关联'),
+                            label: const Text('添加'),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
                       if (links.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerHighest
+                                .withValues(alpha: 0.35),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: scheme.outline.withValues(alpha: 0.6),
+                            ),
+                          ),
                           child: Text(
-                            '暂无关联记录。你可以把它与手机 eSIM、扣费银行卡、恢复邮箱或相关应用绑定起来。',
+                            '暂无关联记录。你可以把它与手机 eSIM、扣费银行卡、恢复邮箱或相关开发密钥绑定起来。',
                             style: TextStyle(
                               color: scheme.onSurfaceVariant,
                               fontSize: 13,
+                              height: 1.45,
                             ),
                           ),
                         )
                       else
                         ...links.map((resolved) {
                           final other = resolved.otherItem;
+                          final accent = other.category.accentColor;
                           return Container(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            decoration: BoxDecoration(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            decoration: ShapeDecoration(
                               color: scheme.surface,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: scheme.outline),
-                            ),
-                            child: ListTile(
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              leading: AssetAvatar(
-                                item: other,
-                                size: 40,
-                                borderRadius: 11,
-                              ),
-                              title: Text(
-                                other.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 14.5,
+                              shape: RoundedSuperellipseBorder(
+                                borderRadius: BorderRadius.circular(16),
+                                side: BorderSide(
+                                  color: scheme.outline.withValues(alpha: 0.85),
                                 ),
                               ),
-                              subtitle: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    '${resolved.isOutgoing ? '→' : '←'} ${resolved.relationLabel}',
-                                    style: TextStyle(
-                                      color: scheme.secondary,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  if (resolved.link.note.isNotEmpty)
-                                    Text(
-                                      resolved.link.note,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: scheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              trailing: IconButton(
-                                tooltip: '解除关联',
-                                onPressed: () =>
-                                    ctrl.deleteLink(resolved.link.id),
-                                icon: const Icon(Icons.link_off_rounded,
-                                    size: 19),
-                              ),
+                            ),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(16),
                               onTap: () => Navigator.of(context).push(
                                 MaterialPageRoute(
                                   builder: (_) => AssetDetailScreen(
@@ -464,6 +457,120 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
                                     onOpenGraphForItem:
                                         widget.onOpenGraphForItem,
                                   ),
+                                ),
+                              ),
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.fromLTRB(12, 10, 6, 10),
+                                child: Row(
+                                  children: [
+                                    AssetAvatar(
+                                      item: other,
+                                      size: 42,
+                                      borderRadius: 12,
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  other.title,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.w700,
+                                                    fontSize: 14.5,
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 7,
+                                                  vertical: 2,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: accent.withValues(
+                                                      alpha: 0.12),
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                          999),
+                                                ),
+                                                child: Text(
+                                                  other.category.shortLabel,
+                                                  style: TextStyle(
+                                                    fontSize: 10.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: accent,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 5),
+                                          Wrap(
+                                            spacing: 6,
+                                            runSpacing: 4,
+                                            crossAxisAlignment:
+                                                WrapCrossAlignment.center,
+                                            children: [
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 8,
+                                                  vertical: 2.5,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: scheme.primary
+                                                      .withValues(alpha: 0.10),
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                ),
+                                                child: Text(
+                                                  '${resolved.isOutgoing ? '→' : '←'} ${resolved.relationLabel}',
+                                                  style: TextStyle(
+                                                    color: scheme.primary,
+                                                    fontSize: 11.5,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                              ),
+                                              if (resolved.link.note.isNotEmpty)
+                                                Text(
+                                                  resolved.link.note,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    color:
+                                                        scheme.onSurfaceVariant,
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    IconButton(
+                                      tooltip: '解除关联',
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: () =>
+                                          ctrl.deleteLink(resolved.link.id),
+                                      icon: Icon(
+                                        Icons.link_off_rounded,
+                                        size: 19,
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),

@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:prism_ui/prism_ui.dart' as pui;
 
 import '../../core/constants/app_theme.dart';
 import '../../core/crypto/password_generator.dart';
@@ -24,7 +23,6 @@ class _VaultLockScreenState extends State<VaultLockScreen> {
   final _confirmCtrl = TextEditingController();
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
-  bool _loadSampleData = true;
   bool _autoBiometricAttempted = false;
   bool _biometricBusy = false;
   String? _errorText;
@@ -103,7 +101,7 @@ class _VaultLockScreenState extends State<VaultLockScreen> {
     }
 
     try {
-      await widget.controller.createVault(pwd, loadSample: _loadSampleData);
+      await widget.controller.createVault(pwd, loadSample: false);
       _passwordCtrl.clear();
       _confirmCtrl.clear();
     } catch (e) {
@@ -352,32 +350,6 @@ class _VaultLockScreenState extends State<VaultLockScreen> {
                                   icon: Icon(_obscureConfirm
                                       ? Icons.visibility_outlined
                                       : Icons.visibility_off_outlined),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            InkWell(
-                              borderRadius: BorderRadius.circular(12),
-                              onTap: () => setState(
-                                  () => _loadSampleData = !_loadSampleData),
-                              child: Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 4),
-                                child: Row(
-                                  children: [
-                                    const Expanded(
-                                      child: Text(
-                                        '预置演示资产（含 eSIM / 银行卡 / 关联图谱）',
-                                        style: TextStyle(fontSize: 13),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    pui.Switch(
-                                      value: _loadSampleData,
-                                      onChanged: (v) =>
-                                          setState(() => _loadSampleData = v),
-                                    ),
-                                  ],
                                 ),
                               ),
                             ),

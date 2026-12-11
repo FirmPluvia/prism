@@ -1,4 +1,4 @@
-package dev.prism.vault
+package starx.app.prism
 
 import android.content.Context
 import android.content.Intent
@@ -36,8 +36,8 @@ import javax.crypto.spec.GCMParameterSpec
 
 class MainActivity : FlutterFragmentActivity() {
     companion object {
-        private const val APPS_CHANNEL = "dev.prism.vault/installed_apps"
-        private const val SECURITY_CHANNEL = "dev.prism.vault/security"
+        private const val APPS_CHANNEL = "starx.app.prism/installed_apps"
+        private const val SECURITY_CHANNEL = "starx.app.prism/security"
         private const val ICON_SIZE_PX = 96
 
         private const val PREFS_SECURITY = "prism_security_prefs"

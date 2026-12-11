@@ -22,6 +22,7 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _selectedIndex = 0;
+  int _previousIndex = 0;
   String? _graphFocusItemId;
   bool _sidebarExpanded = true;
 
@@ -35,6 +36,14 @@ class _MainShellState extends State<MainShell> {
         if (mounted) _maybeOfferBiometricSetup();
       });
     }
+  }
+
+  void _selectTab(int index) {
+    if (index == _selectedIndex) return;
+    setState(() {
+      _previousIndex = _selectedIndex;
+      _selectedIndex = index;
+    });
   }
 
   Future<void> _maybeOfferBiometricSetup() async {
@@ -80,6 +89,7 @@ class _MainShellState extends State<MainShell> {
 
   void _openGraphFocused(String itemId) {
     setState(() {
+      _previousIndex = _selectedIndex;
       _graphFocusItemId = itemId;
       _selectedIndex = 1;
     });
@@ -147,25 +157,30 @@ class _MainShellState extends State<MainShell> {
         return keyed;
       case TabTransitionPreference.fade:
         return AnimatedSwitcher(
-          duration: const Duration(milliseconds: 220),
+          duration: const Duration(milliseconds: 260),
           switchInCurve: Curves.easeOutCubic,
           switchOutCurve: Curves.easeInCubic,
           child: keyed,
         );
       case TabTransitionPreference.slide:
+        final isForward = _selectedIndex >= _previousIndex;
         return AnimatedSwitcher(
-          duration: const Duration(milliseconds: 260),
+          duration: const Duration(milliseconds: 300),
           switchInCurve: Curves.easeOutCubic,
           switchOutCurve: Curves.easeInCubic,
           transitionBuilder: (child, animation) {
-            final offsetTween = Tween<Offset>(
-              begin: const Offset(0.04, 0),
+            final isIncoming = child.key == ValueKey<int>(_selectedIndex);
+            final beginOffset = isIncoming
+                ? Offset(isForward ? 0.22 : -0.22, 0)
+                : Offset(isForward ? -0.10 : 0.10, 0);
+            final slide = Tween<Offset>(
+              begin: beginOffset,
               end: Offset.zero,
-            );
+            ).animate(animation);
             return FadeTransition(
               opacity: animation,
               child: SlideTransition(
-                position: offsetTween.animate(animation),
+                position: slide,
                 child: child,
               ),
             );
@@ -255,7 +270,7 @@ class _MainShellState extends State<MainShell> {
               expanded: _sidebarExpanded,
               onToggle: () =>
                   setState(() => _sidebarExpanded = !_sidebarExpanded),
-              onSelected: (i) => setState(() => _selectedIndex = i),
+              onSelected: (i) => _selectTab(i),
               destinations: [
                 const pui.SidebarDestination(
                   glyph: PrismGlyphs.vault,
@@ -286,7 +301,7 @@ class _MainShellState extends State<MainShell> {
         ? null
         : pui.NavigationBar(
             selectedIndex: _selectedIndex,
-            onDestinationSelected: (i) => setState(() => _selectedIndex = i),
+            onDestinationSelected: (i) => _selectTab(i),
             destinations: [
               pui.NavigationDestination(
                 icon: pui_icons.GlyphIcon(
@@ -346,7 +361,7 @@ class _MainShellState extends State<MainShell> {
               bottom: 0,
               child: pui.NavigationDock(
                 selectedIndex: _selectedIndex,
-                onSelected: (i) => setState(() => _selectedIndex = i),
+                onSelected: (i) => _selectTab(i),
                 destinations: [
                   const pui.NavigationDockDestination(
                     glyph: PrismGlyphs.vault,
