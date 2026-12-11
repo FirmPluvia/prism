@@ -29,6 +29,13 @@ enum AssetCategory {
     icon: Icons.apps_rounded,
     accentColor: Color(0xFF10B981),
   ),
+  developerKey(
+    id: 'developerKey',
+    label: '开发密钥与配置',
+    shortLabel: '开发密钥',
+    icon: Icons.terminal_rounded,
+    accentColor: Color(0xFF7C3AED),
+  ),
   custom(
     id: 'custom',
     label: '自定义资产',

@@ -1,5 +1,8 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:prism_ui/prism_ui.dart' as pui;
+
+import '../storage/vault_storage.dart';
 
 class PrismColors {
   static const Color obsidianBg = Color(0xFF0B0E14);
@@ -23,33 +26,96 @@ class PrismColors {
 }
 
 class PrismTheme {
-  static pui.ThemeData prismUi({required bool isDark}) {
-    return pui.ThemeData(
-      colorScheme: pui.ColorScheme.fromSeed(
-        seedColor: PrismColors.indigoAccent,
-        brightness: isDark ? Brightness.dark : Brightness.light,
-        style: pui.ColorStyle.vivid,
-      ),
+  static const List<({int value, String label})> presetSeedColors = [
+    (value: 0xFF2563EB, label: '棱镜蓝'),
+    (value: 0xFF0891B2, label: '冰川青'),
+    (value: 0xFF7C3AED, label: '极光紫'),
+    (value: 0xFF059669, label: '翡翠绿'),
+    (value: 0xFFD97706, label: '琥珀金'),
+    (value: 0xFFE11D48, label: '曜石红'),
+    (value: 0xFF475569, label: '钛空灰'),
+  ];
+
+  static pui.ColorStyle toPuiColorStyle(ColorStylePreference style) =>
+      switch (style) {
+        ColorStylePreference.vivid => pui.ColorStyle.vivid,
+        ColorStylePreference.tinted => pui.ColorStyle.tinted,
+        ColorStylePreference.soft => pui.ColorStyle.soft,
+        ColorStylePreference.monochrome => pui.ColorStyle.monochrome,
+      };
+
+  static SystemUiOverlayStyle overlayStyle({required bool isDark}) {
+    final iconBrightness = isDark ? Brightness.light : Brightness.dark;
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: iconBrightness,
+      statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+      systemStatusBarContrastEnforced: false,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarDividerColor: Colors.transparent,
+      systemNavigationBarIconBrightness: iconBrightness,
+      systemNavigationBarContrastEnforced: false,
     );
   }
 
-  static ThemeData light() {
-    const scheme = ColorScheme.light(
-      primary: PrismColors.indigoAccent,
-      onPrimary: Colors.white,
-      primaryContainer: Color(0xFFDBEAFE),
-      onPrimaryContainer: Color(0xFF1E3A8A),
-      secondary: PrismColors.cyanAccent,
-      onSecondary: Colors.white,
-      secondaryContainer: Color(0xFFCFFAFE),
-      onSecondaryContainer: Color(0xFF164E63),
-      tertiary: PrismColors.emeraldAccent,
-      surface: PrismColors.lightSurface,
-      onSurface: Color(0xFF0F172A),
-      surfaceContainerHighest: Color(0xFFF1F5F9),
-      onSurfaceVariant: Color(0xFF64748B),
-      outline: PrismColors.lightBorder,
-      outlineVariant: PrismColors.lightDivider,
+  static pui.ThemeData prismUi({
+    required bool isDark,
+    int primaryColorValue = 0xFF2563EB,
+    ColorStylePreference colorStyle = ColorStylePreference.vivid,
+    bool pureBlack = false,
+  }) {
+    final baseScheme = pui.ColorScheme.fromSeed(
+      seedColor: Color(primaryColorValue),
+      brightness: isDark ? Brightness.dark : Brightness.light,
+      style: toPuiColorStyle(colorStyle),
+    );
+    return pui.ThemeData(
+      colorScheme: baseScheme.toPureBlack(pureBlack),
+    );
+  }
+
+  static ThemeData light({
+    int primaryColorValue = 0xFF2563EB,
+    ColorStylePreference colorStyle = ColorStylePreference.vivid,
+  }) {
+    final puiScheme = pui.ColorScheme.fromSeed(
+      seedColor: Color(primaryColorValue),
+      brightness: Brightness.light,
+      style: toPuiColorStyle(colorStyle),
+    );
+    final useCleanWhite = colorStyle == ColorStylePreference.vivid;
+    final scaffoldBg =
+        useCleanWhite ? PrismColors.lightBg : puiScheme.surfaceContainerLow;
+    final surfaceColor =
+        useCleanWhite ? PrismColors.lightSurface : puiScheme.surfaceContainerLowest;
+    final cardColor =
+        useCleanWhite ? PrismColors.lightCard : puiScheme.surfaceContainerLowest;
+    final inputFill = useCleanWhite
+        ? PrismColors.lightInputFill
+        : puiScheme.surfaceContainerHigh.withValues(alpha: 0.45);
+    final borderColor = useCleanWhite
+        ? PrismColors.lightBorder
+        : puiScheme.outlineVariant.withValues(alpha: 0.85);
+    final dividerColor = useCleanWhite
+        ? PrismColors.lightDivider
+        : puiScheme.outlineVariant.withValues(alpha: 0.6);
+
+    final scheme = ColorScheme.light(
+      primary: puiScheme.primary,
+      onPrimary: puiScheme.onPrimary,
+      primaryContainer: puiScheme.primaryContainer,
+      onPrimaryContainer: puiScheme.onPrimaryContainer,
+      secondary: puiScheme.secondary,
+      onSecondary: puiScheme.onSecondary,
+      secondaryContainer: puiScheme.secondaryContainer,
+      onSecondaryContainer: puiScheme.onSecondaryContainer,
+      tertiary: puiScheme.tertiary,
+      surface: surfaceColor,
+      onSurface: const Color(0xFF0F172A),
+      surfaceContainerHighest: puiScheme.surfaceContainerHighest,
+      onSurfaceVariant: const Color(0xFF64748B),
+      outline: borderColor,
+      outlineVariant: dividerColor,
       error: PrismColors.roseAccent,
     );
 
@@ -57,15 +123,16 @@ class PrismTheme {
       useMaterial3: true,
       brightness: Brightness.light,
       colorScheme: scheme,
-      scaffoldBackgroundColor: PrismColors.lightBg,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: PrismColors.lightBg,
-        foregroundColor: Color(0xFF0F172A),
+      scaffoldBackgroundColor: scaffoldBg,
+      appBarTheme: AppBarTheme(
+        backgroundColor: Colors.transparent,
+        foregroundColor: const Color(0xFF0F172A),
         surfaceTintColor: Colors.transparent,
+        systemOverlayStyle: overlayStyle(isDark: false),
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: TextStyle(
+        titleTextStyle: const TextStyle(
           color: Color(0xFF0F172A),
           fontSize: 22,
           fontWeight: FontWeight.w800,
@@ -73,13 +140,13 @@ class PrismTheme {
         ),
       ),
       cardTheme: CardThemeData(
-        color: PrismColors.lightCard,
+        color: cardColor,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(22),
-          side: const BorderSide(color: PrismColors.lightBorder, width: 0.8),
+          side: BorderSide(color: borderColor, width: 0.8),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -93,7 +160,7 @@ class PrismTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          side: const BorderSide(color: Color(0xFFDDE5EF)),
+          side: BorderSide(color: borderColor),
           shape: RoundedSuperellipseBorder(
             borderRadius: BorderRadius.circular(14),
           ),
@@ -102,66 +169,64 @@ class PrismTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: PrismColors.lightInputFill,
+        fillColor: inputFill,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
           vertical: 13,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFDDE5EF)),
+          borderSide: BorderSide(color: borderColor),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFDDE5EF)),
+          borderSide: BorderSide(color: borderColor),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(
-            color: PrismColors.indigoAccent,
+          borderSide: BorderSide(
+            color: scheme.primary,
             width: 1.5,
           ),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: PrismColors.lightSurface,
+        backgroundColor: surfaceColor,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         height: 66,
-        indicatorColor: PrismColors.indigoAccent.withValues(alpha: 0.11),
+        indicatorColor: scheme.primary.withValues(alpha: 0.12),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
             fontSize: 12,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            color: selected
-                ? PrismColors.indigoAccent
-                : const Color(0xFF64748B),
+            color: selected ? scheme.primary : const Color(0xFF64748B),
           );
         }),
       ),
       navigationRailTheme: NavigationRailThemeData(
-        backgroundColor: PrismColors.lightSurface,
-        indicatorColor: PrismColors.indigoAccent.withValues(alpha: 0.11),
+        backgroundColor: surfaceColor,
+        indicatorColor: scheme.primary.withValues(alpha: 0.12),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: PrismColors.lightSurface,
-        selectedColor: PrismColors.indigoAccent.withValues(alpha: 0.11),
-        side: const BorderSide(color: PrismColors.lightBorder),
+        backgroundColor: surfaceColor,
+        selectedColor: scheme.primary.withValues(alpha: 0.12),
+        side: BorderSide(color: borderColor),
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(12),
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: PrismColors.indigoAccent,
-        foregroundColor: Colors.white,
+        backgroundColor: scheme.primary,
+        foregroundColor: scheme.onPrimary,
         elevation: 2,
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(18),
         ),
       ),
-      dividerTheme: const DividerThemeData(
-        color: PrismColors.lightDivider,
+      dividerTheme: DividerThemeData(
+        color: dividerColor,
         thickness: 1,
       ),
       snackBarTheme: SnackBarThemeData(
@@ -173,35 +238,72 @@ class PrismTheme {
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: PrismColors.lightSurface,
+        backgroundColor: surfaceColor,
         surfaceTintColor: Colors.transparent,
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(28),
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: PrismColors.lightSurface,
+        backgroundColor: surfaceColor,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedSuperellipseBorder(
+        shape: const RoundedSuperellipseBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
       ),
     );
   }
 
-  static ThemeData dark() {
-    const scheme = ColorScheme.dark(
-      primary: Color(0xFF6366F1),
-      onPrimary: Colors.white,
-      secondary: Color(0xFF22D3EE),
-      onSecondary: Color(0xFF06212A),
-      tertiary: PrismColors.emeraldAccent,
-      surface: PrismColors.obsidianSurface,
-      onSurface: Color(0xFFF1F5F9),
-      surfaceContainerHighest: PrismColors.obsidianCard,
-      onSurfaceVariant: Color(0xFF94A3B8),
-      outline: PrismColors.obsidianBorder,
-      outlineVariant: Color(0xFF1E2638),
+  static ThemeData dark({
+    int primaryColorValue = 0xFF2563EB,
+    ColorStylePreference colorStyle = ColorStylePreference.vivid,
+    bool pureBlack = false,
+  }) {
+    final puiScheme = pui.ColorScheme.fromSeed(
+      seedColor: Color(primaryColorValue),
+      brightness: Brightness.dark,
+      style: toPuiColorStyle(colorStyle),
+    ).toPureBlack(pureBlack);
+
+    final bgColor = pureBlack
+        ? Colors.black
+        : (colorStyle == ColorStylePreference.vivid
+            ? PrismColors.obsidianBg
+            : puiScheme.surface);
+    final surfaceColor = pureBlack
+        ? const Color(0xFF06080C)
+        : (colorStyle == ColorStylePreference.vivid
+            ? PrismColors.obsidianSurface
+            : puiScheme.surfaceContainerLow);
+    final cardColor = pureBlack
+        ? const Color(0xFF0B0E14)
+        : (colorStyle == ColorStylePreference.vivid
+            ? PrismColors.obsidianCard
+            : puiScheme.surfaceContainer);
+    final borderColor = pureBlack
+        ? const Color(0xFF1D2432)
+        : (colorStyle == ColorStylePreference.vivid
+            ? PrismColors.obsidianBorder
+            : puiScheme.outlineVariant);
+
+    final scheme = ColorScheme.dark(
+      primary: puiScheme.primary,
+      onPrimary: puiScheme.onPrimary,
+      primaryContainer: puiScheme.primaryContainer,
+      onPrimaryContainer: puiScheme.onPrimaryContainer,
+      secondary: puiScheme.secondary,
+      onSecondary: puiScheme.onSecondary,
+      secondaryContainer: puiScheme.secondaryContainer,
+      onSecondaryContainer: puiScheme.onSecondaryContainer,
+      tertiary: puiScheme.tertiary,
+      surface: surfaceColor,
+      onSurface: const Color(0xFFF1F5F9),
+      surfaceContainerHighest: cardColor,
+      onSurfaceVariant: const Color(0xFF94A3B8),
+      outline: borderColor,
+      outlineVariant: pureBlack
+          ? const Color(0xFF151B26)
+          : const Color(0xFF1E2638),
       error: PrismColors.roseAccent,
     );
 
@@ -209,15 +311,16 @@ class PrismTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: scheme,
-      scaffoldBackgroundColor: PrismColors.obsidianBg,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: PrismColors.obsidianBg,
-        foregroundColor: Color(0xFFF1F5F9),
+      scaffoldBackgroundColor: bgColor,
+      appBarTheme: AppBarTheme(
+        backgroundColor: Colors.transparent,
+        foregroundColor: const Color(0xFFF1F5F9),
         surfaceTintColor: Colors.transparent,
+        systemOverlayStyle: overlayStyle(isDark: true),
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: TextStyle(
+        titleTextStyle: const TextStyle(
           color: Color(0xFFF1F5F9),
           fontSize: 22,
           fontWeight: FontWeight.w800,
@@ -225,13 +328,13 @@ class PrismTheme {
         ),
       ),
       cardTheme: CardThemeData(
-        color: PrismColors.obsidianCard,
+        color: cardColor,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(22),
-          side: const BorderSide(color: PrismColors.obsidianBorder, width: 0.8),
+          side: BorderSide(color: borderColor, width: 0.8),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -245,6 +348,7 @@ class PrismTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
+          side: BorderSide(color: borderColor),
           shape: RoundedSuperellipseBorder(
             borderRadius: BorderRadius.circular(14),
           ),
@@ -253,68 +357,68 @@ class PrismTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: PrismColors.obsidianSurface,
+        fillColor: surfaceColor,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
           vertical: 13,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: PrismColors.obsidianBorder),
+          borderSide: BorderSide(color: borderColor),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: PrismColors.obsidianBorder),
+          borderSide: BorderSide(color: borderColor),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(
-            color: Color(0xFF22D3EE),
+          borderSide: BorderSide(
+            color: scheme.primary,
             width: 1.5,
           ),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: PrismColors.obsidianSurface,
-        indicatorColor: const Color(0xFF6366F1).withValues(alpha: 0.24),
+        backgroundColor: surfaceColor,
+        indicatorColor: scheme.primary.withValues(alpha: 0.24),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       ),
       navigationRailTheme: NavigationRailThemeData(
-        backgroundColor: PrismColors.obsidianSurface,
-        indicatorColor: const Color(0xFF6366F1).withValues(alpha: 0.24),
+        backgroundColor: surfaceColor,
+        indicatorColor: scheme.primary.withValues(alpha: 0.24),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: PrismColors.obsidianSurface,
-        selectedColor: const Color(0xFF6366F1).withValues(alpha: 0.25),
-        side: const BorderSide(color: PrismColors.obsidianBorder),
+        backgroundColor: surfaceColor,
+        selectedColor: scheme.primary.withValues(alpha: 0.25),
+        side: BorderSide(color: borderColor),
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(12),
         ),
       ),
-      dividerTheme: const DividerThemeData(
-        color: PrismColors.obsidianBorder,
+      dividerTheme: DividerThemeData(
+        color: borderColor,
         thickness: 1,
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: PrismColors.obsidianCard,
+        backgroundColor: cardColor,
         contentTextStyle: const TextStyle(color: Color(0xFFF1F5F9)),
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: PrismColors.obsidianBorder),
+          side: BorderSide(color: borderColor),
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: PrismColors.obsidianSurface,
+        backgroundColor: surfaceColor,
         surfaceTintColor: Colors.transparent,
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(28),
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: PrismColors.obsidianSurface,
+        backgroundColor: surfaceColor,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedSuperellipseBorder(
+        shape: const RoundedSuperellipseBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
       ),

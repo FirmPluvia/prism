@@ -7,7 +7,6 @@ import 'package:prism_ui/prism_ui.dart' as pui;
 import '../../core/constants/app_theme.dart';
 import '../../core/crypto/password_generator.dart';
 import '../../core/crypto/vault_crypto.dart';
-import '../../core/models/webdav_config.dart';
 import '../../core/state/vault_controller.dart';
 import '../../widgets/prism_logo.dart';
 
@@ -201,124 +200,6 @@ class _VaultLockScreenState extends State<VaultLockScreen> {
     }
   }
 
-  Future<void> _restoreFromWebDav() async {
-    var preset = WebDavPreset.jianguoyun;
-    final urlCtrl = TextEditingController(text: preset.defaultServerUrl);
-    final userCtrl = TextEditingController();
-    final passCtrl = TextEditingController();
-    final dirCtrl = TextEditingController(text: preset.defaultDirectory);
-    final masterCtrl = TextEditingController();
-    String? dialogError;
-
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('从 WebDAV 恢复保险库'),
-          content: SingleChildScrollView(
-            child: SizedBox(
-              width: 420,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: WebDavPreset.values.map((p) {
-                      return ChoiceChip(
-                        label: Text(p.label),
-                        selected: preset == p,
-                        onSelected: (_) {
-                          setDialogState(() {
-                            preset = p;
-                            urlCtrl.text = p.defaultServerUrl;
-                          });
-                        },
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: urlCtrl,
-                    decoration: const InputDecoration(labelText: 'WebDAV 地址'),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: userCtrl,
-                    decoration: const InputDecoration(labelText: '用户名 / 账号'),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: passCtrl,
-                    obscureText: true,
-                    decoration: const InputDecoration(labelText: '应用密码'),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: dirCtrl,
-                    decoration: const InputDecoration(labelText: '远端目录'),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: masterCtrl,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: '保险库主密码（用于本地解密）',
-                    ),
-                  ),
-                  if (dialogError != null) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      dialogError!,
-                      style: TextStyle(
-                        color: Theme.of(ctx).colorScheme.error,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                final cfg = WebDavConfig(
-                  preset: preset,
-                  serverUrl: urlCtrl.text.trim(),
-                  username: userCtrl.text.trim(),
-                  password: passCtrl.text,
-                  remoteDirectory: dirCtrl.text.trim(),
-                );
-                try {
-                  await widget.controller.restoreFromWebDav(
-                    masterPassword: masterCtrl.text,
-                    config: cfg,
-                  );
-                  if (ctx.mounted) Navigator.of(ctx).pop();
-                } catch (e) {
-                  setDialogState(() => dialogError = e.toString());
-                }
-              },
-              child: const Text('拉取并解锁'),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    urlCtrl.dispose();
-    userCtrl.dispose();
-    passCtrl.dispose();
-    dirCtrl.dispose();
-    masterCtrl.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final isCreating = !widget.controller.hasLocalVault;
@@ -445,6 +326,17 @@ class _VaultLockScreenState extends State<VaultLockScreen> {
                                     : strengthColor,
                               ),
                             ),
+                            if (_passwordCtrl.text.isNotEmpty &&
+                                analysis.findings.isNotEmpty) ...[
+                              const SizedBox(height: 3),
+                              Text(
+                                '风险提示：${analysis.findings.join(' · ')}',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: strengthColor,
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 14),
                             TextField(
                               controller: _confirmCtrl,
@@ -583,15 +475,6 @@ class _VaultLockScreenState extends State<VaultLockScreen> {
                                     : _pasteBackupPayload,
                                 icon: const Icon(Icons.paste_rounded, size: 17),
                                 label: const Text('粘贴密文恢复'),
-                              ),
-                              TextButton.icon(
-                                onPressed: widget.controller.isBusy
-                                    ? null
-                                    : _restoreFromWebDav,
-                                icon: const Icon(
-                                    Icons.cloud_download_outlined,
-                                    size: 17),
-                                label: const Text('从 WebDAV 恢复'),
                               ),
                             ],
                           ),

@@ -1,7 +1,5 @@
 import 'dart:async';
-import 'dart:convert';
 
-import 'package:cryptography/cryptography.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:prism_ui/prism_ui.dart' as pui show LiquidGlassQuality;
 import 'package:uuid/uuid.dart';
@@ -12,36 +10,35 @@ import '../models/asset_category.dart';
 import '../models/asset_link.dart';
 import '../models/vault_document.dart';
 import '../models/vault_item.dart';
-import '../models/webdav_config.dart';
 import '../services/device_security_service.dart';
 import '../storage/vault_storage.dart';
-import '../sync/sync_service.dart';
 import '../sync/vault_merger.dart';
-import '../sync/webdav_client.dart';
 import '../utils/card_utils.dart';
 import '../utils/esim_utils.dart';
 import '../utils/sample_data.dart';
 
-enum SyncPhase { idle, syncing, success, error }
+class PasswordAuditEntry {
+  final VaultItem item;
+  final PasswordAnalysis analysis;
+
+  const PasswordAuditEntry({
+    required this.item,
+    required this.analysis,
+  });
+}
 
 class VaultController extends ChangeNotifier {
   final VaultStorage _storage;
   final VaultCrypto _crypto;
-  final SyncService _syncService;
   final DeviceSecurityService _securityService;
   final Uuid _uuid = const Uuid();
 
   VaultController({
     VaultStorage? storage,
     VaultCrypto? crypto,
-    SyncService? syncService,
     DeviceSecurityService? securityService,
   })  : _storage = storage ?? createVaultStorage(),
         _crypto = crypto ?? const VaultCrypto(),
-        _syncService = syncService ??
-            SyncService(
-              crypto: crypto ?? const VaultCrypto(),
-            ),
         _securityService = securityService ?? DeviceSecurityService.instance;
 
   bool _initialized = false;
@@ -57,13 +54,8 @@ class VaultController extends ChangeNotifier {
   AppPreferences _prefs = const AppPreferences();
   VaultDocument? _document;
   String? _masterPassword;
-  SecretKey? _configKey;
   List<int>? _configSalt;
   int _configIterations = VaultCrypto.defaultIterations;
-
-  WebDavConfig _webDavConfig = const WebDavConfig();
-  SyncPhase _syncPhase = SyncPhase.idle;
-  String _syncStatusMessage = '';
   DateTime? _pausedAt;
 
   bool get initialized => _initialized;
@@ -101,9 +93,6 @@ class VaultController extends ChangeNotifier {
   VaultDocument? get document => _document;
   List<VaultItem> get activeItems => _document?.activeItems ?? const [];
   List<AssetLink> get activeLinks => _document?.activeLinks ?? const [];
-  WebDavConfig get webDavConfig => _webDavConfig;
-  SyncPhase get syncPhase => _syncPhase;
-  String get syncStatusMessage => _syncStatusMessage;
 
   Future<void> init() async {
     _prefs = await _storage.readAppPrefs();
@@ -221,35 +210,9 @@ class VaultController extends ChangeNotifier {
     _masterPassword = masterPassword;
     _configSalt = salt;
     _configIterations = iterations;
-    _configKey = await VaultCrypto.deriveKey(
-      masterPassword: masterPassword,
-      salt: salt,
-      iterations: iterations,
-      useIsolate: _crypto.useIsolate,
-    );
     _privacyMaskEnabled = _prefs.defaultPrivacyMask;
     _suppressAutoBiometric = false;
     _isUnlocked = true;
-
-    await _loadEncryptedWebDavConfig();
-  }
-
-  Future<void> _loadEncryptedWebDavConfig() async {
-    final key = _configKey;
-    if (key == null) return;
-    final encrypted = await _storage.readEncryptedWebDavConfig();
-    if (encrypted == null || encrypted.isEmpty) {
-      _webDavConfig = const WebDavConfig();
-      return;
-    }
-    try {
-      final plain = await VaultCrypto.decryptConfigString(encrypted, key);
-      _webDavConfig = WebDavConfig.fromJson(
-        jsonDecode(plain) as Map<String, dynamic>,
-      );
-    } catch (_) {
-      _webDavConfig = const WebDavConfig();
-    }
   }
 
   Future<BiometricAuthResult> enableBiometricUnlock() async {
@@ -318,10 +281,7 @@ class VaultController extends ChangeNotifier {
     _suppressAutoBiometric = manual;
     _document = null;
     _masterPassword = null;
-    _configKey = null;
     _configSalt = null;
-    _webDavConfig = const WebDavConfig();
-    _syncPhase = SyncPhase.idle;
     _pausedAt = null;
     notifyListeners();
   }
@@ -341,10 +301,6 @@ class VaultController extends ChangeNotifier {
     _document = nextDoc;
     _hasLocalVault = true;
     notifyListeners();
-
-    if (_webDavConfig.isSyncEnabled && _webDavConfig.autoSyncOnSave) {
-      unawaited(syncWithWebDav(silent: true));
-    }
   }
 
   String newId() => _uuid.v4();
@@ -566,15 +522,56 @@ class VaultController extends ChangeNotifier {
     return list;
   }
 
-  List<VaultItem> get weakPasswordItems {
-    return activeItems.where((item) {
-      final pwd = item.primaryPassword;
-      if (pwd == null || pwd.isEmpty) return false;
-      final analysis = PasswordGenerator.analyzeStrength(pwd);
-      return analysis.strength == PasswordStrength.weak ||
-          analysis.strength == PasswordStrength.fair;
-    }).toList();
+  List<VaultItem> get expiringDeveloperKeys {
+    final list = activeItems
+        .where((e) => e.category == AssetCategory.developerKey)
+        .where((e) {
+          final days =
+              EsimUtils.daysRemaining(e.developerKeyDetails.expiresAt);
+          return days != null && days <= 30;
+        })
+        .toList();
+    list.sort((a, b) {
+      final da = EsimUtils.daysRemaining(a.developerKeyDetails.expiresAt) ??
+          9999;
+      final db = EsimUtils.daysRemaining(b.developerKeyDetails.expiresAt) ??
+          9999;
+      return da.compareTo(db);
+    });
+    return list;
   }
+
+  PasswordAnalysis analyzeItemPassword(VaultItem item) {
+    final pwd = item.primaryPassword ?? '';
+    return PasswordGenerator.analyzeStrength(
+      pwd,
+      contextTokens: item.passwordContextTokens,
+    );
+  }
+
+  List<PasswordAuditEntry> get weakPasswordAudits {
+    final audits = <PasswordAuditEntry>[];
+    for (final item in activeItems) {
+      final pwd = item.primaryPassword;
+      if (pwd == null || pwd.isEmpty) continue;
+      final analysis = analyzeItemPassword(item);
+      if (analysis.strength == PasswordStrength.weak ||
+          analysis.strength == PasswordStrength.fair) {
+        audits.add(PasswordAuditEntry(item: item, analysis: analysis));
+      }
+    }
+    audits.sort((a, b) {
+      final idxCmp = a.analysis.strength.index
+          .compareTo(b.analysis.strength.index);
+      return idxCmp != 0
+          ? idxCmp
+          : a.analysis.entropyBits.compareTo(b.analysis.entropyBits);
+    });
+    return audits;
+  }
+
+  List<VaultItem> get weakPasswordItems =>
+      weakPasswordAudits.map((e) => e.item).toList();
 
   Map<String, List<VaultItem>> get reusedPasswordGroups {
     final groups = <String, List<VaultItem>>{};
@@ -594,7 +591,7 @@ class VaultController extends ChangeNotifier {
   int get securityScore {
     if (activeItems.isEmpty) return 100;
     var score = 100;
-    score -= weakPasswordItems.length * 10;
+    score -= weakPasswordAudits.length * 10;
     score -= reusedPasswordGroups.length * 12;
     for (final esim in expiringEsims) {
       final status = EsimUtils.evaluateKeepAliveStatus(
@@ -609,117 +606,21 @@ class VaultController extends ChangeNotifier {
       }
     }
     score -= expiringBankCards.length * 5;
+    for (final key in expiringDeveloperKeys) {
+      final days =
+          EsimUtils.daysRemaining(key.developerKeyDetails.expiresAt) ?? 99;
+      if (days < 0) {
+        score -= 10;
+      } else if (days <= 14) {
+        score -= 5;
+      } else {
+        score -= 2;
+      }
+    }
     return score.clamp(0, 100);
   }
 
-  // --- WebDAV Sync & Backup ---
-
-  Future<void> saveWebDavConfig(WebDavConfig config) async {
-    _webDavConfig = config;
-    final key = _configKey;
-    if (key != null) {
-      final encrypted = await VaultCrypto.encryptConfigString(
-        jsonEncode(config.toJson()),
-        key,
-      );
-      await _storage.writeEncryptedWebDavConfig(encrypted);
-    }
-    notifyListeners();
-  }
-
-  Future<WebDavTestResult> testWebDav(WebDavConfig config) {
-    return _syncService.webDavClient.testConnection(config);
-  }
-
-  Future<String> syncWithWebDav({bool silent = false}) async {
-    final doc = _document;
-    final password = _masterPassword;
-    if (doc == null || password == null) {
-      throw const WebDavException('保险库未解锁。');
-    }
-    if (!_webDavConfig.isConfigured) {
-      throw const WebDavException('请先配置 WebDAV 服务器信息。');
-    }
-
-    _syncPhase = SyncPhase.syncing;
-    if (!silent) {
-      _syncStatusMessage = '正在连接 WebDAV 并合并数据...';
-      notifyListeners();
-    }
-
-    try {
-      final existing = await _storage.readEncryptedVault();
-      if (existing != null) {
-        await _storage.createLocalSnapshot(existing);
-      }
-
-      final res = await _syncService.syncNow(
-        localDoc: doc,
-        masterPassword: password,
-        config: _webDavConfig,
-      );
-
-      await _storage.writeEncryptedVault(res.encryptedPayload);
-      _document = res.document;
-      _syncPhase = SyncPhase.success;
-      _syncStatusMessage = res.summary;
-
-      await saveWebDavConfig(
-        _webDavConfig.copyWith(
-          lastSyncAt: res.syncedAt,
-          lastSyncMessage: res.summary,
-        ),
-      );
-      return res.summary;
-    } catch (e) {
-      _syncPhase = SyncPhase.error;
-      _syncStatusMessage = e.toString();
-      notifyListeners();
-      rethrow;
-    }
-  }
-
-  Future<void> restoreFromWebDav({
-    required String masterPassword,
-    required WebDavConfig config,
-  }) async {
-    _setBusy(true);
-    try {
-      final deviceId = await _storage.getOrCreateDeviceId();
-      final restored = await _syncService.restoreFromWebDav(
-        masterPassword: masterPassword,
-        config: config,
-        currentDeviceId: deviceId,
-      );
-
-      final existing = await _storage.readEncryptedVault();
-      if (existing != null) {
-        await _storage.createLocalSnapshot(existing);
-      }
-
-      final decrypted = await _crypto.decryptVault(
-        restored.encryptedPayload,
-        masterPassword,
-      );
-      await _storage.writeEncryptedVault(restored.encryptedPayload);
-      await _establishSession(
-        doc: restored.document,
-        masterPassword: masterPassword,
-        salt: decrypted.salt,
-        iterations: decrypted.iterations,
-      );
-      _hasLocalVault = true;
-      await saveWebDavConfig(
-        config.copyWith(
-          enabled: true,
-          lastSyncAt: DateTime.now().toUtc(),
-          lastSyncMessage: '已从 WebDAV 恢复保险库',
-        ),
-      );
-    } finally {
-      _setBusy(false);
-    }
-  }
+  // --- Offline Encrypted Backup (.prism) ---
 
   Future<String> exportEncryptedPayload() async {
     final doc = _document;
@@ -815,17 +716,8 @@ class VaultController extends ChangeNotifier {
       _masterPassword = newPassword;
       _configSalt = decrypted.salt;
       _configIterations = decrypted.iterations;
-      _configKey = await VaultCrypto.deriveKey(
-        masterPassword: newPassword,
-        salt: decrypted.salt,
-        iterations: decrypted.iterations,
-        useIsolate: _crypto.useIsolate,
-      );
       _document = nextDoc;
 
-      if (_webDavConfig.isConfigured) {
-        await saveWebDavConfig(_webDavConfig);
-      }
       if (_biometricEnabled) {
         await disableBiometricUnlock();
       }
@@ -846,7 +738,6 @@ class VaultController extends ChangeNotifier {
   Future<void> wipeLocalVault() async {
     await disableBiometricUnlock();
     await _storage.deleteVault();
-    await _storage.writeEncryptedWebDavConfig(null);
     _hasLocalVault = false;
     lock();
   }

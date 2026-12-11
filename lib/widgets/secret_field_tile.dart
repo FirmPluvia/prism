@@ -48,13 +48,24 @@ class _SecretFieldTileState extends State<SecretFieldTile> {
     final scheme = Theme.of(context).colorScheme;
     final canReveal = widget.isSensitive || widget.globalMask;
 
+    final isMultilineCode = !_shouldMask && widget.value.contains('\n');
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: isMultilineCode
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
         children: [
           if (widget.leadingIcon != null) ...[
-            Icon(widget.leadingIcon, size: 18, color: scheme.onSurfaceVariant),
+            Padding(
+              padding: EdgeInsets.only(top: isMultilineCode ? 2 : 0),
+              child: Icon(
+                widget.leadingIcon,
+                size: 18,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
             const SizedBox(width: 10),
           ],
           Expanded(
@@ -68,15 +79,34 @@ class _SecretFieldTileState extends State<SecretFieldTile> {
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 2),
-                SelectableText(
-                  _shouldMask ? _maskedValue : widget.value,
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w500,
-                    fontFamily: widget.monospace ? 'monospace' : null,
+                SizedBox(height: isMultilineCode ? 6 : 2),
+                if (isMultilineCode)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: scheme.outline),
+                    ),
+                    child: SelectableText(
+                      widget.value,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        height: 1.45,
+                        fontFamily: 'monospace',
+                      ),
+                    ),
+                  )
+                else
+                  SelectableText(
+                    _shouldMask ? _maskedValue : widget.value,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w500,
+                      fontFamily: widget.monospace ? 'monospace' : null,
+                    ),
                   ),
-                ),
               ],
             ),
           ),

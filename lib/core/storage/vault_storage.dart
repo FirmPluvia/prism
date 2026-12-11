@@ -39,6 +39,43 @@ enum LiquidGlassPreference {
   }
 }
 
+enum ColorStylePreference {
+  vivid('vivid', '鲜明'),
+  tinted('tinted', '微醺'),
+  soft('soft', '柔和'),
+  monochrome('monochrome', '极简灰');
+
+  final String id;
+  final String label;
+
+  const ColorStylePreference(this.id, this.label);
+
+  static ColorStylePreference fromId(String? id) {
+    for (final v in values) {
+      if (v.id == id) return v;
+    }
+    return ColorStylePreference.vivid;
+  }
+}
+
+enum TabTransitionPreference {
+  fade('fade', '柔和淡入'),
+  slide('slide', '平滑动效'),
+  none('none', '无动画');
+
+  final String id;
+  final String label;
+
+  const TabTransitionPreference(this.id, this.label);
+
+  static TabTransitionPreference fromId(String? id) {
+    for (final v in values) {
+      if (v.id == id) return v;
+    }
+    return TabTransitionPreference.fade;
+  }
+}
+
 class AppPreferences {
   final AppThemePreference theme;
   final LiquidGlassPreference liquidGlass;
@@ -47,6 +84,12 @@ class AppPreferences {
   final bool defaultPrivacyMask;
   final bool biometricAutoPrompt;
   final bool preventScreenshots;
+  final bool pureBlack;
+  final int primaryColorValue;
+  final ColorStylePreference colorStyle;
+  final bool floatingNavigationBar;
+  final TabTransitionPreference tabAnimation;
+  final double textScaleFactor;
 
   const AppPreferences({
     this.theme = AppThemePreference.light,
@@ -56,6 +99,12 @@ class AppPreferences {
     this.defaultPrivacyMask = true,
     this.biometricAutoPrompt = true,
     this.preventScreenshots = true,
+    this.pureBlack = false,
+    this.primaryColorValue = 0xFF2563EB,
+    this.colorStyle = ColorStylePreference.vivid,
+    this.floatingNavigationBar = true,
+    this.tabAnimation = TabTransitionPreference.fade,
+    this.textScaleFactor = 1.0,
   });
 
   AppPreferences copyWith({
@@ -66,6 +115,12 @@ class AppPreferences {
     bool? defaultPrivacyMask,
     bool? biometricAutoPrompt,
     bool? preventScreenshots,
+    bool? pureBlack,
+    int? primaryColorValue,
+    ColorStylePreference? colorStyle,
+    bool? floatingNavigationBar,
+    TabTransitionPreference? tabAnimation,
+    double? textScaleFactor,
   }) {
     return AppPreferences(
       theme: theme ?? this.theme,
@@ -75,6 +130,13 @@ class AppPreferences {
       defaultPrivacyMask: defaultPrivacyMask ?? this.defaultPrivacyMask,
       biometricAutoPrompt: biometricAutoPrompt ?? this.biometricAutoPrompt,
       preventScreenshots: preventScreenshots ?? this.preventScreenshots,
+      pureBlack: pureBlack ?? this.pureBlack,
+      primaryColorValue: primaryColorValue ?? this.primaryColorValue,
+      colorStyle: colorStyle ?? this.colorStyle,
+      floatingNavigationBar:
+          floatingNavigationBar ?? this.floatingNavigationBar,
+      tabAnimation: tabAnimation ?? this.tabAnimation,
+      textScaleFactor: textScaleFactor ?? this.textScaleFactor,
     );
   }
 
@@ -86,11 +148,18 @@ class AppPreferences {
         'defaultPrivacyMask': defaultPrivacyMask,
         'biometricAutoPrompt': biometricAutoPrompt,
         'preventScreenshots': preventScreenshots,
+        'pureBlack': pureBlack,
+        'primaryColorValue': primaryColorValue,
+        'colorStyle': colorStyle.id,
+        'floatingNavigationBar': floatingNavigationBar,
+        'tabAnimation': tabAnimation.id,
+        'textScaleFactor': textScaleFactor,
       };
 
   String toJsonString() => jsonEncode(toJson());
 
   factory AppPreferences.fromJson(Map<String, dynamic> json) {
+    final scale = (json['textScaleFactor'] as num?)?.toDouble() ?? 1.0;
     return AppPreferences(
       theme: AppThemePreference.fromId(json['theme'] as String?),
       liquidGlass: LiquidGlassPreference.fromId(json['liquidGlass'] as String?),
@@ -99,6 +168,14 @@ class AppPreferences {
       defaultPrivacyMask: json['defaultPrivacyMask'] as bool? ?? true,
       biometricAutoPrompt: json['biometricAutoPrompt'] as bool? ?? true,
       preventScreenshots: json['preventScreenshots'] as bool? ?? true,
+      pureBlack: json['pureBlack'] as bool? ?? false,
+      primaryColorValue:
+          (json['primaryColorValue'] as num?)?.toInt() ?? 0xFF2563EB,
+      colorStyle: ColorStylePreference.fromId(json['colorStyle'] as String?),
+      floatingNavigationBar: json['floatingNavigationBar'] as bool? ?? true,
+      tabAnimation:
+          TabTransitionPreference.fromId(json['tabAnimation'] as String?),
+      textScaleFactor: scale.clamp(0.85, 1.25).toDouble(),
     );
   }
 
@@ -117,9 +194,6 @@ abstract class VaultStorage {
   Future<void> writeEncryptedVault(String payload);
   Future<void> createLocalSnapshot(String payload);
   Future<void> deleteVault();
-
-  Future<String?> readEncryptedWebDavConfig();
-  Future<void> writeEncryptedWebDavConfig(String? encryptedPayload);
 
   Future<AppPreferences> readAppPrefs();
   Future<void> writeAppPrefs(AppPreferences prefs);

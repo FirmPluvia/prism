@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants/app_theme.dart';
+import '../../core/crypto/password_generator.dart';
 import '../../core/models/vault_item.dart';
 import '../../core/state/vault_controller.dart';
 import '../../core/utils/card_utils.dart';
@@ -39,7 +40,8 @@ class ToolsScreen extends StatelessWidget {
     final score = ctrl.securityScore;
     final expiringEsims = ctrl.expiringEsims;
     final expiringCards = ctrl.expiringBankCards;
-    final weakPwds = ctrl.weakPasswordItems;
+    final expiringKeys = ctrl.expiringDeveloperKeys;
+    final weakAudits = ctrl.weakPasswordAudits;
     final reusedGroups = ctrl.reusedPasswordGroups;
     final totpItems = ctrl.totpItems;
     final scheme = Theme.of(context).colorScheme;
@@ -138,7 +140,7 @@ class ToolsScreen extends StatelessWidget {
         ),
         const SizedBox(height: 14),
 
-        // Expiring eSIMs & Bank Cards
+        // Expiring eSIMs, Bank Cards & Developer Keys
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -150,17 +152,21 @@ class ToolsScreen extends StatelessWidget {
                     Icon(Icons.sim_card_alert_outlined,
                         color: PrismColors.cyanAccent, size: 20),
                     SizedBox(width: 8),
-                    Text(
-                      'eSIM 保号与银行卡到期提醒',
-                      style:
-                          TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                    Expanded(
+                      child: Text(
+                        'eSIM 保号、银行卡与开发密钥到期提醒',
+                        style:
+                            TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                      ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 10),
-                if (expiringEsims.isEmpty && expiringCards.isEmpty)
+                if (expiringEsims.isEmpty &&
+                    expiringCards.isEmpty &&
+                    expiringKeys.isEmpty)
                   Text(
-                    '未来 30 天内无 eSIM 保号截止，未来 60 天内无银行卡到期。',
+                    '未来 30 天内无 eSIM 保号或开发密钥到期，未来 60 天内无银行卡到期。',
                     style: TextStyle(
                       fontSize: 13,
                       color: scheme.onSurfaceVariant,
@@ -227,6 +233,31 @@ class ToolsScreen extends StatelessWidget {
                       onTap: () => _openItem(context, card),
                     );
                   }),
+                  ...expiringKeys.map((devKey) {
+                    final d = devKey.developerKeyDetails;
+                    final days = EsimUtils.daysRemaining(d.expiresAt) ?? 0;
+                    final linkedCount = ctrl.linkCountForItem(devKey.id);
+                    final urgent = days <= 14;
+                    final badgeColor = urgent
+                        ? PrismColors.roseAccent
+                        : PrismColors.amberAccent;
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: CircleAvatar(
+                        backgroundColor: badgeColor.withValues(alpha: 0.16),
+                        child: Icon(
+                          Icons.terminal_rounded,
+                          color: badgeColor,
+                        ),
+                      ),
+                      title: Text(devKey.title),
+                      subtitle: Text(
+                        '${days < 0 ? '密钥已过期 ${-days} 天' : '$days 天后到期'} · ${d.keyType} · 影响 $linkedCount 个关联资产',
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => _openItem(context, devKey),
+                    );
+                  }),
                 ],
               ],
             ),
@@ -254,7 +285,7 @@ class ToolsScreen extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 10),
-                if (weakPwds.isEmpty && reusedGroups.isEmpty)
+                if (weakAudits.isEmpty && reusedGroups.isEmpty)
                   Text(
                     '未发现弱密码或跨账号重复密码，干得漂亮！',
                     style: TextStyle(
@@ -263,26 +294,68 @@ class ToolsScreen extends StatelessWidget {
                     ),
                   )
                 else ...[
-                  if (weakPwds.isNotEmpty) ...[
+                  if (weakAudits.isNotEmpty) ...[
                     Text(
-                      '较弱 / 一般密码 (${weakPwds.length})',
+                      '较弱 / 一般密码 (${weakAudits.length})',
                       style: const TextStyle(
                         fontWeight: FontWeight.w600,
                         fontSize: 13,
                         color: PrismColors.amberAccent,
                       ),
                     ),
-                    ...weakPwds.map(
-                      (item) => ListTile(
+                    ...weakAudits.map((entry) {
+                      final item = entry.item;
+                      final analysis = entry.analysis;
+                      final badgeColor =
+                          analysis.strength == PasswordStrength.weak
+                              ? PrismColors.roseAccent
+                              : PrismColors.amberAccent;
+                      final detail = analysis.findings.isNotEmpty
+                          ? analysis.findings.join(' · ')
+                          : analysis.hint;
+                      return ListTile(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
-                        leading: AssetAvatar(item: item, size: 36, borderRadius: 10),
-                        title: Text(item.title),
-                        subtitle: Text(item.displaySubtitle),
+                        leading:
+                            AssetAvatar(item: item, size: 36, borderRadius: 10),
+                        title: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                item.title,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: badgeColor.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                analysis.strength.label,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: badgeColor,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        subtitle: Text(
+                          detail,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: () => _openItem(context, item),
-                      ),
-                    ),
+                      );
+                    }),
                   ],
                   if (reusedGroups.isNotEmpty) ...[
                     const SizedBox(height: 6),

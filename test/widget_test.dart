@@ -11,7 +11,6 @@ import 'package:prism_ui/prism_ui.dart' as pui;
 
 class _InMemoryVaultStorage implements VaultStorage {
   String? _vault;
-  String? _webdav;
   AppPreferences _prefs = const AppPreferences();
 
   @override
@@ -35,9 +34,6 @@ class _InMemoryVaultStorage implements VaultStorage {
   Future<String?> readEncryptedVault() async => _vault;
 
   @override
-  Future<String?> readEncryptedWebDavConfig() async => _webdav;
-
-  @override
   Future<void> writeAppPrefs(AppPreferences prefs) async {
     _prefs = prefs;
   }
@@ -46,16 +42,11 @@ class _InMemoryVaultStorage implements VaultStorage {
   Future<void> writeEncryptedVault(String payload) async {
     _vault = payload;
   }
-
-  @override
-  Future<void> writeEncryptedWebDavConfig(String? encryptedPayload) async {
-    _webdav = encryptedPayload;
-  }
 }
 
 void main() {
   testWidgets(
-      'Light theme default, Liquid Glass dock/sidebar, Graph controls alignment, Settings & Vault flow',
+      'Light theme default, zero WebDAV, DeveloperKey, FlClash nav toggle, Graph controls & Vault flow',
       (WidgetTester tester) async {
     // 1. Mobile viewport (390x844)
     tester.view.physicalSize = const Size(390, 844);
@@ -82,6 +73,7 @@ void main() {
     // Default theme must be light and Liquid Glass ultra
     expect(controller.themeMode, ThemeMode.light);
     expect(controller.prefs.liquidGlass, LiquidGlassPreference.ultra);
+    expect(controller.prefs.floatingNavigationBar, isTrue);
 
     await tester.pumpWidget(PrismApp(controller: controller));
     await tester.pumpAndSettle();
@@ -93,28 +85,35 @@ void main() {
     expect(find.text('棱镜 · Prism'), findsOneWidget);
     expect(find.text('创建并进入保险库'), findsOneWidget);
 
-    // Enter master password & confirm
+    // Enter strong master password & confirm
     final fields = find.byType(TextField);
-    await tester.enterText(fields.at(0), 'PrismTest#2026');
-    await tester.enterText(fields.at(1), 'PrismTest#2026');
+    await tester.enterText(fields.at(0), 'VelvetK9#Falcon22');
+    await tester.enterText(fields.at(1), 'VelvetK9#Falcon22');
     await tester.pump();
 
     await tester.tap(find.text('创建并进入保险库'));
     await tester.pumpAndSettle();
 
-    // Should unlock into MainShell without PrismLogo in AppBar and with floating NavigationDock
-    expect(
-      find.descendant(
-        of: find.byType(AppBar),
-        matching: find.byType(PrismLogo),
-      ),
-      findsNothing,
-    );
+    // Should unlock into MainShell without PrismLogo in top bar and with floating NavigationDock
+    expect(find.byType(PrismLogo), findsNothing);
     expect(find.byType(pui.NavigationDock), findsOneWidget);
     expect(find.text('Google 主力邮箱'), findsOneWidget);
     expect(find.text('Giffgaff 英国保号 eSIM'), findsOneWidget);
     expect(find.byIcon(Icons.sort_rounded), findsOneWidget);
     expect(find.byIcon(Icons.copy_rounded), findsWidgets);
+
+    // Verify DeveloperKey sample item exists in vault list
+    final vaultScrollable = find
+        .byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.text('GitHub 部署 SSH 密钥'),
+      240,
+      scrollable: vaultScrollable,
+    );
+    expect(find.text('GitHub 部署 SSH 密钥'), findsOneWidget);
 
     // Navigate to Graph tab and verify aligned SegmentedControl & Relation label pill
     await tester.tap(find.text('图谱').first);
@@ -133,19 +132,17 @@ void main() {
     await tester.tap(find.text('安全工具').first);
     await tester.pumpAndSettle();
     expect(find.text('保险库安全与保号体检'), findsOneWidget);
+    expect(find.textContaining('开发密钥'), findsWidgets);
 
-    // Navigate to Settings tab and verify WebDAV collapsed + Liquid Glass options
+    // Navigate to Settings tab: zero WebDAV, rich FlClash appearance controls, dual-mode bottom nav
     await tester.tap(find.text('设置').first);
     await tester.pumpAndSettle();
-    expect(find.text('WebDAV 云端加密同步'), findsOneWidget);
-    expect(find.text('已关闭 · 点击开启并配置'), findsOneWidget);
-    expect(find.text('WebDAV 服务器地址'), findsNothing);
+    expect(find.textContaining('WebDAV'), findsNothing);
+    expect(find.text('外观与液态玻璃'), findsOneWidget);
+    expect(find.text('纯黑暗夜模式 (AMOLED)'), findsOneWidget);
+    expect(find.text('配色风格'), findsOneWidget);
 
-    await tester.tap(find.text('WebDAV 云端加密同步'));
-    await tester.pumpAndSettle();
-    expect(find.text('WebDAV 服务器地址'), findsOneWidget);
-
-    final listScrollable = find
+    final settingsScrollable = find
         .byWidgetPredicate(
           (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
         )
@@ -153,22 +150,46 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('液态玻璃质感'),
       240,
-      scrollable: listScrollable,
+      scrollable: settingsScrollable,
     );
     expect(find.text('液态玻璃质感'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('底部导航栏样式'),
+      80,
+      scrollable: settingsScrollable,
+    );
+    expect(find.text('底部导航栏样式'), findsOneWidget);
+    await tester.ensureVisible(find.text('经典停靠底栏'));
+    await tester.pumpAndSettle();
+
+    // Toggle docked NavigationBar on and back to floating NavigationDock
+    await tester.tap(find.text('经典停靠底栏'));
+    await tester.pumpAndSettle();
+    expect(find.byType(pui.NavigationDock), findsNothing);
+    expect(find.byType(pui.NavigationBar), findsOneWidget);
+
+    await tester.ensureVisible(find.text('悬浮玻璃底栏'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('悬浮玻璃底栏'));
+    await tester.pumpAndSettle();
+    expect(find.byType(pui.NavigationDock), findsOneWidget);
+    expect(find.byType(pui.NavigationBar), findsNothing);
+
     await tester.scrollUntilVisible(
       find.text('防截屏与多任务预览保护'),
       240,
-      scrollable: listScrollable,
+      scrollable: settingsScrollable,
     );
     expect(find.text('防截屏与多任务预览保护'), findsOneWidget);
 
-    // Navigate back to Vault and open editor (verify icon-only picker trigger)
+    // Navigate back to Vault and open editor (verify icon-only picker trigger & DeveloperKey chip)
     await tester.tap(find.text('资产库').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('新增资产'));
     await tester.pumpAndSettle();
 
+    expect(find.text('开发密钥'), findsWidgets);
     expect(find.text('选择应用图标'), findsNothing);
     expect(find.byIcon(Icons.apps_rounded), findsWidgets);
 
@@ -230,8 +251,8 @@ void main() {
     await tester.pumpAndSettle();
 
     final fields = find.byType(TextField);
-    await tester.enterText(fields.at(0), 'BioPass#2026');
-    await tester.enterText(fields.at(1), 'BioPass#2026');
+    await tester.enterText(fields.at(0), 'VelvetK9#Falcon22');
+    await tester.enterText(fields.at(1), 'VelvetK9#Falcon22');
     await tester.pump();
     await tester.tap(find.text('创建并进入保险库'));
     await tester.pumpAndSettle();
@@ -242,7 +263,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.biometricEnabled, isTrue);
 
-    // Tap manual lock button in AppBar — must stay locked (not auto-bounce unlock)
+    // Tap manual lock button in TopBar — must stay locked (not auto-bounce unlock)
     await tester.tap(find.byIcon(Icons.lock_outline_rounded));
     await tester.pumpAndSettle();
     expect(controller.isUnlocked, isFalse);

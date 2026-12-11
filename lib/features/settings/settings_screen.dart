@@ -8,7 +8,6 @@ import 'package:prism_ui/prism_ui.dart' as pui;
 
 import '../../core/constants/app_theme.dart';
 import '../../core/crypto/vault_crypto.dart';
-import '../../core/models/webdav_config.dart';
 import '../../core/state/vault_controller.dart';
 import '../../core/storage/vault_storage.dart';
 import '../../core/utils/clipboard_helper.dart';
@@ -30,105 +29,6 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  late bool _webDavEnabled;
-  late WebDavPreset _preset;
-  late TextEditingController _urlCtrl;
-  late TextEditingController _userCtrl;
-  late TextEditingController _passCtrl;
-  late TextEditingController _dirCtrl;
-  late TextEditingController _fileCtrl;
-  late bool _autoSync;
-  bool _obscureDavPass = true;
-  String? _testFeedback;
-  bool _testOk = false;
-  bool _testing = false;
-
-  @override
-  void initState() {
-    super.initState();
-    final cfg = widget.controller.webDavConfig;
-    _webDavEnabled = cfg.enabled;
-    _preset = cfg.preset;
-    _urlCtrl = TextEditingController(text: cfg.serverUrl);
-    _userCtrl = TextEditingController(text: cfg.username);
-    _passCtrl = TextEditingController(text: cfg.password);
-    _dirCtrl = TextEditingController(text: cfg.remoteDirectory);
-    _fileCtrl = TextEditingController(text: cfg.remoteFileName);
-    _autoSync = cfg.autoSyncOnSave;
-  }
-
-  @override
-  void dispose() {
-    _urlCtrl.dispose();
-    _userCtrl.dispose();
-    _passCtrl.dispose();
-    _dirCtrl.dispose();
-    _fileCtrl.dispose();
-    super.dispose();
-  }
-
-  WebDavConfig _buildConfigFromInputs({bool? enabledOverride}) {
-    return widget.controller.webDavConfig.copyWith(
-      enabled: enabledOverride ?? _webDavEnabled,
-      preset: _preset,
-      serverUrl: _urlCtrl.text.trim(),
-      username: _userCtrl.text.trim(),
-      password: _passCtrl.text,
-      remoteDirectory: _dirCtrl.text.trim(),
-      remoteFileName: _fileCtrl.text.trim().isEmpty
-          ? 'vault.prism'
-          : _fileCtrl.text.trim(),
-      autoSyncOnSave: _autoSync,
-    );
-  }
-
-  Future<void> _toggleWebDav(bool value) async {
-    setState(() => _webDavEnabled = value);
-    final cfg = _buildConfigFromInputs(enabledOverride: value);
-    await widget.controller.saveWebDavConfig(cfg);
-  }
-
-  Future<void> _saveWebDavConfig() async {
-    final cfg = _buildConfigFromInputs();
-    await widget.controller.saveWebDavConfig(cfg);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('已加密保存 WebDAV 配置')),
-    );
-  }
-
-  Future<void> _testConnection() async {
-    setState(() {
-      _testing = true;
-      _testFeedback = null;
-    });
-    final cfg = _buildConfigFromInputs();
-    final res = await widget.controller.testWebDav(cfg);
-    if (!mounted) return;
-    setState(() {
-      _testing = false;
-      _testOk = res.ok;
-      _testFeedback = res.message;
-    });
-  }
-
-  Future<void> _syncNow() async {
-    final cfg = _buildConfigFromInputs();
-    await widget.controller.saveWebDavConfig(cfg);
-    try {
-      final summary = await widget.controller.syncWithWebDav();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(summary)),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('同步失败：$e')),
-      );
-    }
-  }
-
   Future<void> _exportFile() async {
     final payload = await widget.controller.exportEncryptedPayload();
     final stamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
@@ -293,8 +193,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               if (err != null) ...[
                 const SizedBox(height: 10),
-                Text(err!,
-                    style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
+                Text(
+                  err!,
+                  style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+                ),
               ],
             ],
           ),
@@ -345,7 +247,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('清空本地保险库？'),
         content: const Text(
-          '这将永久删除本设备上的本地加密保险库与 WebDAV 凭据（不会删除远端 WebDAV 上的文件）。请确保你已做好备份！',
+          '这将永久删除本设备上的本地加密保险库。请确保你已导出 .prism 离线备份！',
         ),
         actions: [
           TextButton(
@@ -372,7 +274,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final ctrl = widget.controller;
     final prefs = ctrl.prefs;
     final scheme = Theme.of(context).colorScheme;
-    final lastSync = ctrl.webDavConfig.lastSyncAt;
+    final clampedScale = prefs.textScaleFactor.clamp(0.85, 1.20).toDouble();
 
     return ListView(
       padding: EdgeInsets.fromLTRB(
@@ -382,338 +284,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
         widget.bottomInset + 28,
       ),
       children: [
-        // WebDAV Sync Card (collapsed & off by default)
+        // 1. Appearance, Dynamic HCT Theme & FlClash Liquid Glass Card
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () => _toggleWebDav(!_webDavEnabled),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: PrismColors.cyanAccent.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(11),
-                        ),
-                        child: Icon(
-                          _webDavEnabled
-                              ? Icons.cloud_sync_rounded
-                              : Icons.cloud_off_outlined,
-                          color: _webDavEnabled
-                              ? PrismColors.cyanAccent
-                              : scheme.onSurfaceVariant,
-                          size: 21,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'WebDAV 云端加密同步',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              _webDavEnabled
-                                  ? '已开启 · ${_preset.label}'
-                                  : '已关闭 · 点击开启并配置',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: _webDavEnabled
-                                    ? scheme.secondary
-                                    : scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      pui.Switch(
-                        value: _webDavEnabled,
-                        onChanged: _toggleWebDav,
-                      ),
-                    ],
-                  ),
-                ),
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment.topCenter,
-                  child: _webDavEnabled
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                      const SizedBox(height: 12),
-                      const Divider(height: 1),
-                      const SizedBox(height: 12),
-                      Text(
-                        '保险库始终先在本地使用 AES-256-GCM 加密，仅密文文件 vault.prism 会上传至 WebDAV 服务器。',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: WebDavPreset.values.map((p) {
-                          return ChoiceChip(
-                            label: Text(p.label),
-                            selected: _preset == p,
-                            onSelected: (_) => setState(() {
-                              _preset = p;
-                              _urlCtrl.text = p.defaultServerUrl;
-                              if (_dirCtrl.text.trim().isEmpty) {
-                                _dirCtrl.text = p.defaultDirectory;
-                              }
-                            }),
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        _preset.helperTip,
-                        style: TextStyle(fontSize: 12, color: scheme.secondary),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _urlCtrl,
-                        decoration:
-                            const InputDecoration(labelText: 'WebDAV 服务器地址'),
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _userCtrl,
-                              decoration:
-                                  const InputDecoration(labelText: '用户名 / 邮箱'),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: TextField(
-                              controller: _passCtrl,
-                              obscureText: _obscureDavPass,
-                              decoration: InputDecoration(
-                                labelText: '应用密码',
-                                suffixIcon: IconButton(
-                                  onPressed: () => setState(() =>
-                                      _obscureDavPass = !_obscureDavPass),
-                                  icon: Icon(_obscureDavPass
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _dirCtrl,
-                              decoration:
-                                  const InputDecoration(labelText: '远端目录名'),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: TextField(
-                              controller: _fileCtrl,
-                              decoration:
-                                  const InputDecoration(labelText: '远端文件名'),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      _PrismSwitchRow(
-                        title: '每次修改资产后自动同步',
-                        value: _autoSync,
-                        onChanged: (v) => setState(() => _autoSync = v),
-                      ),
-                      if (_testFeedback != null) ...[
-                        const SizedBox(height: 6),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: (_testOk
-                                    ? PrismColors.emeraldAccent
-                                    : PrismColors.roseAccent)
-                                .withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            _testFeedback!,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: _testOk
-                                  ? PrismColors.emeraldAccent
-                                  : PrismColors.roseAccent,
-                            ),
-                          ),
-                        ),
-                      ],
-                      if (lastSync != null ||
-                          ctrl.syncStatusMessage.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          [
-                            if (lastSync != null)
-                              '最近同步：${DateFormat('yyyy-MM-dd HH:mm').format(lastSync.toLocal())}',
-                            if (ctrl.syncStatusMessage.isNotEmpty)
-                              ctrl.syncStatusMessage,
-                          ].join(' · '),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 8,
-                        children: [
-                          OutlinedButton.icon(
-                            onPressed: _testing ? null : _testConnection,
-                            icon: _testing
-                                ? const SizedBox(
-                                    width: 15,
-                                    height: 15,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2),
-                                  )
-                                : const Icon(Icons.network_check_rounded,
-                                    size: 18),
-                            label: const Text('测试连接'),
-                          ),
-                          FilledButton.tonalIcon(
-                            onPressed: _saveWebDavConfig,
-                            icon: const Icon(Icons.save_outlined, size: 18),
-                            label: const Text('保存配置'),
-                          ),
-                          FilledButton.icon(
-                            onPressed: ctrl.syncPhase == SyncPhase.syncing
-                                ? null
-                                : _syncNow,
-                            icon: const Icon(Icons.sync_rounded, size: 18),
-                            label: const Text('立即双向同步'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  )
-                      : const SizedBox.shrink(),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // Encrypted Backup Card
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Row(
+                Row(
                   children: [
-                    Icon(Icons.backup_outlined,
-                        color: PrismColors.indigoAccent, size: 22),
-                    SizedBox(width: 8),
-                    Text(
-                      '离线加密备份与恢复 (.prism)',
-                      style:
-                          TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '导出的 .prism 文件或文本采用 PBKDF2 + AES-256-GCM 完整加密，可安全存放于个人网盘或移动硬盘。',
-                  style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
-                ),
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 8,
-                  children: [
-                    FilledButton.tonalIcon(
-                      onPressed: _exportFile,
-                      icon: const Icon(Icons.file_download_outlined, size: 18),
-                      label: const Text('导出 .prism 文件'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _copyBackupPayload,
-                      icon: const Icon(Icons.copy_all_rounded, size: 18),
-                      label: const Text('复制加密备份文本'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _importBackupFile,
-                      icon: const Icon(Icons.file_upload_outlined, size: 18),
-                      label: const Text('导入 .prism 文件'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _importPastedBackup,
-                      icon: const Icon(Icons.paste_rounded, size: 18),
-                      label: const Text('粘贴文本恢复'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // Security & Appearance Card
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Row(
-                  children: [
-                    Icon(Icons.security_update_good_outlined,
-                        color: PrismColors.emeraldAccent, size: 22),
-                    SizedBox(width: 8),
-                    Text(
-                      '安全策略与界面外观',
+                    Icon(Icons.palette_outlined,
+                        color: scheme.primary, size: 22),
+                    const SizedBox(width: 8),
+                    const Text(
+                      '外观与液态玻璃',
                       style:
                           TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                     ),
                   ],
                 ),
                 const SizedBox(height: 14),
-                Text(
-                  '主题风格',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
+                const _SectionLabel('主题风格'),
                 const SizedBox(height: 6),
                 pui.SegmentedControl<AppThemePreference>(
                   segments: const [
@@ -726,15 +317,81 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     prefs.copyWith(theme: v),
                   ),
                 ),
-                const SizedBox(height: 14),
-                Text(
-                  '液态玻璃质感',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: scheme.onSurfaceVariant,
+                const SizedBox(height: 8),
+                _PrismSwitchRow(
+                  title: '纯黑暗夜模式 (AMOLED)',
+                  subtitle: '暗夜模式下使用纯黑背景与更深层级对比',
+                  value: prefs.pureBlack,
+                  onChanged: (v) => ctrl.updatePreferences(
+                    prefs.copyWith(pureBlack: v),
                   ),
                 ),
+                const SizedBox(height: 10),
+                const _SectionLabel('主题强调色'),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: PrismTheme.presetSeedColors.map((preset) {
+                    final selected = prefs.primaryColorValue == preset.value;
+                    final color = Color(preset.value);
+                    return Tooltip(
+                      message: preset.label,
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () => ctrl.updatePreferences(
+                          prefs.copyWith(primaryColorValue: preset.value),
+                        ),
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: color,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: selected
+                                  ? scheme.onSurface
+                                  : scheme.outline.withValues(alpha: 0.6),
+                              width: selected ? 2.4 : 1,
+                            ),
+                            boxShadow: selected
+                                ? [
+                                    BoxShadow(
+                                      color: color.withValues(alpha: 0.36),
+                                      blurRadius: 8,
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          child: selected
+                              ? const Icon(
+                                  Icons.check_rounded,
+                                  color: Colors.white,
+                                  size: 18,
+                                )
+                              : null,
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 14),
+                const _SectionLabel('配色风格'),
+                const SizedBox(height: 6),
+                pui.SegmentedControl<ColorStylePreference>(
+                  segments: const [
+                    (ColorStylePreference.vivid, '鲜明'),
+                    (ColorStylePreference.tinted, '微醺'),
+                    (ColorStylePreference.soft, '柔和'),
+                    (ColorStylePreference.monochrome, '极简灰'),
+                  ],
+                  value: prefs.colorStyle,
+                  onChanged: (v) => ctrl.updatePreferences(
+                    prefs.copyWith(colorStyle: v),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                const _SectionLabel('液态玻璃质感'),
                 const SizedBox(height: 6),
                 pui.SegmentedControl<LiquidGlassPreference>(
                   segments: const [
@@ -749,11 +406,100 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '借鉴 FlClash 同款实时折射玻璃，低配设备可切至标准或关闭',
+                  '参考 FlClash 同款实时折射玻璃，低配设备可切至标准或关闭',
                   style: TextStyle(
                     fontSize: 11.5,
                     color: scheme.onSurfaceVariant,
                   ),
+                ),
+                const SizedBox(height: 14),
+                const _SectionLabel('底部导航栏样式'),
+                const SizedBox(height: 6),
+                pui.SegmentedControl<bool>(
+                  segments: const [
+                    (true, '悬浮玻璃底栏'),
+                    (false, '经典停靠底栏'),
+                  ],
+                  value: prefs.floatingNavigationBar,
+                  onChanged: (v) => ctrl.updatePreferences(
+                    prefs.copyWith(floatingNavigationBar: v),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                const _SectionLabel('标签切换动效'),
+                const SizedBox(height: 6),
+                pui.SegmentedControl<TabTransitionPreference>(
+                  segments: const [
+                    (TabTransitionPreference.fade, '柔和淡入'),
+                    (TabTransitionPreference.slide, '平滑动效'),
+                    (TabTransitionPreference.none, '无动画'),
+                  ],
+                  value: prefs.tabAnimation,
+                  onChanged: (v) => ctrl.updatePreferences(
+                    prefs.copyWith(tabAnimation: v),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const Expanded(child: _SectionLabel('界面字号缩放')),
+                    Text(
+                      '${(clampedScale * 100).round()}%',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: scheme.primary,
+                      ),
+                    ),
+                    if ((clampedScale - 1.0).abs() > 0.01) ...[
+                      const SizedBox(width: 6),
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        onPressed: () => ctrl.updatePreferences(
+                          prefs.copyWith(textScaleFactor: 1.0),
+                        ),
+                        child: const Text('重置'),
+                      ),
+                    ],
+                  ],
+                ),
+                Slider(
+                  min: 0.85,
+                  max: 1.20,
+                  divisions: 7,
+                  value: clampedScale,
+                  label: '${(clampedScale * 100).round()}%',
+                  onChanged: (v) => ctrl.updatePreferences(
+                    prefs.copyWith(textScaleFactor: v),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // 2. Security & Privacy Card
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.security_update_good_outlined,
+                        color: PrismColors.emeraldAccent, size: 22),
+                    SizedBox(width: 8),
+                    Text(
+                      '安全与隐私策略',
+                      style:
+                          TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 14),
                 DropdownButtonFormField<int>(
@@ -768,7 +514,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onChanged: (v) {
                     if (v != null) {
                       ctrl.updatePreferences(
-                          prefs.copyWith(autoLockMinutes: v));
+                        prefs.copyWith(autoLockMinutes: v),
+                      );
                     }
                   },
                 ),
@@ -872,10 +619,66 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
         ),
+        const SizedBox(height: 14),
+
+        // 3. Offline Encrypted Backup & Restore (.prism)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.backup_outlined, color: scheme.primary, size: 22),
+                    const SizedBox(width: 8),
+                    const Text(
+                      '离线加密备份与恢复 (.prism)',
+                      style:
+                          TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '本应用已完全移除云端同步与网络权限，全部数据仅存本地。导出的 .prism 文件或文本采用 PBKDF2 + AES-256-GCM 端到端加密，可离线安全保管。',
+                  style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    FilledButton.tonalIcon(
+                      onPressed: _exportFile,
+                      icon: const Icon(Icons.file_download_outlined, size: 18),
+                      label: const Text('导出 .prism 文件'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _copyBackupPayload,
+                      icon: const Icon(Icons.copy_all_rounded, size: 18),
+                      label: const Text('复制加密备份文本'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _importBackupFile,
+                      icon: const Icon(Icons.file_upload_outlined, size: 18),
+                      label: const Text('导入 .prism 文件'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _importPastedBackup,
+                      icon: const Icon(Icons.paste_rounded, size: 18),
+                      label: const Text('粘贴文本恢复'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
         const SizedBox(height: 16),
         Center(
           child: Text(
-            '棱镜保险库 rev #${ctrl.document?.revision ?? 1} · ${ctrl.activeItems.length} 项资产 · ${ctrl.activeLinks.length} 条关联',
+            '棱镜纯本地保险库 rev #${ctrl.document?.revision ?? 1} · ${ctrl.activeItems.length} 项资产 · ${ctrl.activeLinks.length} 条关联',
             style: TextStyle(
               fontSize: 12,
               color: scheme.onSurfaceVariant,
@@ -883,6 +686,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  final String text;
+
+  const _SectionLabel(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: TextStyle(
+        fontSize: 12.5,
+        fontWeight: FontWeight.w600,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
     );
   }
 }

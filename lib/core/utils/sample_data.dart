@@ -26,6 +26,7 @@ class SampleVaultData {
     const idEsimHk = 'sample-esim-clubsim';
     const idAppAppleUs = 'sample-app-apple-us';
     const idAppChatGpt = 'sample-app-chatgpt';
+    const idDevGithubSsh = 'sample-dev-github-ssh';
 
     final items = <VaultItem>[
       VaultItem(
@@ -220,6 +221,30 @@ class SampleVaultData {
         createdAt: now,
         updatedAt: now,
       ),
+      VaultItem(
+        id: idDevGithubSsh,
+        category: AssetCategory.developerKey,
+        title: 'GitHub 部署 SSH 密钥',
+        subtitle: 'Ed25519 · 生产部署专用',
+        tags: const ['SSH', 'GitHub', '生产环境'],
+        notes: '用于 CI/CD 与服务器只读拉取代码，绑定于 GitHub 主账号。',
+        presetIconKey: 'terminal',
+        details: DeveloperKeyDetails(
+          keyType: 'SSH 私钥',
+          provider: 'GitHub',
+          environment: 'Production',
+          endpoint: 'git@github.com:prism-demo/deploy.git',
+          accessKeyId: 'SHA256:9xKmP4vQ2rT8wL5nJ1cB6zF3hD0yG7aS4eU',
+          secretKey:
+              '-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW\nQyNTUxOQAAACBQcmlzbURlbW9EZXBsb3lLZXkyMDI2AAAA\n-----END OPENSSH PRIVATE KEY-----',
+          publicKey:
+              'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPrismDemoDeployKey2026 prism-deploy@github',
+          scopes: 'repo:read, workflow',
+          expiresAt: esimHealthyDate,
+        ).toMap(),
+        createdAt: now,
+        updatedAt: now,
+      ),
     ];
 
     final links = <AssetLink>[
@@ -283,6 +308,15 @@ class SampleVaultData {
         targetId: idEmailMain,
         relationType: LinkRelationType.recoveryOf,
         note: '美区账号救援通知邮箱',
+        createdAt: now,
+        updatedAt: now,
+      ),
+      AssetLink(
+        id: 'sample-link-8',
+        sourceId: idDevGithubSsh,
+        targetId: idGithub,
+        relationType: LinkRelationType.secretOf,
+        note: 'GitHub 生产部署密钥归属主账号',
         createdAt: now,
         updatedAt: now,
       ),

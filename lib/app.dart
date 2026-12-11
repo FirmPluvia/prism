@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:prism_ui/prism_ui.dart' as pui;
 
@@ -59,12 +60,20 @@ class _PrismAppState extends State<PrismApp> with WidgetsBindingObserver {
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {
+        final prefs = _controller.prefs;
         final glassQuality = _controller.liquidGlassQuality;
         return MaterialApp(
           title: '棱镜 · Prism',
           debugShowCheckedModeBanner: false,
-          theme: PrismTheme.light(),
-          darkTheme: PrismTheme.dark(),
+          theme: PrismTheme.light(
+            primaryColorValue: prefs.primaryColorValue,
+            colorStyle: prefs.colorStyle,
+          ),
+          darkTheme: PrismTheme.dark(
+            primaryColorValue: prefs.primaryColorValue,
+            colorStyle: prefs.colorStyle,
+            pureBlack: prefs.pureBlack,
+          ),
           themeMode: _controller.themeMode,
           localizationsDelegates: const [
             PrismUiLocalizations.delegate,
@@ -72,23 +81,40 @@ class _PrismAppState extends State<PrismApp> with WidgetsBindingObserver {
           builder: (context, child) {
             final isDark = Theme.of(context).brightness == Brightness.dark;
             final mq = MediaQuery.of(context);
-            final scale = mq.textScaler.scale(1.0);
+            final baseScale = mq.textScaler.scale(1.0);
+            final effectiveScale =
+                (baseScale * prefs.textScaleFactor).clamp(0.80, 1.50).toDouble();
             final glassEnabled = glassQuality != null;
 
-            return pui.Theme(
-              data: PrismTheme.prismUi(isDark: isDark),
-              child: Builder(
-                builder: (themedCtx) => pui.MeasureScope(
-                  measure: pui.Measure.of(themedCtx, scale),
-                  child: pui.ViewScope(
-                    size: mq.size,
-                    isMobile: mq.size.width < 840,
-                    child: pui.LiquidGlassScope(
-                      enabled: glassEnabled,
-                      quality: glassQuality ?? pui.LiquidGlassQuality.standard,
-                      child: pui.LiquidGlassHost(
-                        enabled: glassEnabled,
-                        child: child ?? const SizedBox.shrink(),
+            return MediaQuery(
+              data: mq.copyWith(
+                textScaler: TextScaler.linear(effectiveScale),
+              ),
+              child: AnnotatedRegion<SystemUiOverlayStyle>(
+                value: PrismTheme.overlayStyle(isDark: isDark),
+                sized: false,
+                child: pui.Theme(
+                  data: PrismTheme.prismUi(
+                    isDark: isDark,
+                    primaryColorValue: prefs.primaryColorValue,
+                    colorStyle: prefs.colorStyle,
+                    pureBlack: prefs.pureBlack,
+                  ),
+                  child: Builder(
+                    builder: (themedCtx) => pui.MeasureScope(
+                      measure: pui.Measure.of(themedCtx, effectiveScale),
+                      child: pui.ViewScope(
+                        size: mq.size,
+                        isMobile: mq.size.width < 840,
+                        child: pui.LiquidGlassScope(
+                          enabled: glassEnabled,
+                          quality:
+                              glassQuality ?? pui.LiquidGlassQuality.standard,
+                          child: pui.LiquidGlassHost(
+                            enabled: glassEnabled,
+                            child: child ?? const SizedBox.shrink(),
+                          ),
+                        ),
                       ),
                     ),
                   ),

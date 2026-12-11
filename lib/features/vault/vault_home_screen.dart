@@ -61,6 +61,10 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
       return CardUtils.daysUntilExpiry(item.bankCardDetails.expiryDate) ??
           999999;
     }
+    if (item.category == AssetCategory.developerKey) {
+      return EsimUtils.daysRemaining(item.developerKeyDetails.expiresAt) ??
+          999999;
+    }
     return 999999;
   }
 
@@ -144,8 +148,9 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
       allTags.addAll(item.tags);
     }
 
-    final expiringCount =
-        ctrl.expiringEsims.length + ctrl.expiringBankCards.length;
+    final expiringCount = ctrl.expiringEsims.length +
+        ctrl.expiringBankCards.length +
+        ctrl.expiringDeveloperKeys.length;
 
     return Stack(
       children: [
@@ -166,7 +171,7 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
                     controller: _searchCtrl,
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
-                      hintText: '搜索名称、卡号尾号、手机号、运营商、标签...',
+                      hintText: '搜索名称、卡号、手机号、AK/域名、标签...',
                       isDense: true,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 14,
@@ -383,7 +388,7 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          '有 $expiringCount 项 eSIM 保号或银行卡即将/已经到期，点击按到期优先排序。',
+                          '有 $expiringCount 项 eSIM 保号、银行卡或开发密钥即将/已经到期，点击按到期优先排序。',
                           style: const TextStyle(fontSize: 13),
                         ),
                       ),
@@ -538,6 +543,20 @@ class _AssetGridCard extends StatelessWidget {
         statusBadge = days < 0 ? '卡已过期' : '$days天后到期';
         statusColor = PrismColors.roseAccent;
       }
+    } else if (item.category == AssetCategory.developerKey) {
+      final devKey = item.developerKeyDetails;
+      final days = EsimUtils.daysRemaining(devKey.expiresAt);
+      if (days != null && days <= 30) {
+        statusBadge = days < 0 ? '密钥已过期' : '$days天后过期';
+        statusColor =
+            days <= 14 ? PrismColors.roseAccent : PrismColors.amberAccent;
+      } else if (devKey.environment.isNotEmpty) {
+        statusBadge = devKey.environment;
+        statusColor = item.category.accentColor;
+      } else if (devKey.keyType.isNotEmpty) {
+        statusBadge = devKey.keyType;
+        statusColor = item.category.accentColor;
+      }
     } else if (item.totpSecret != null) {
       statusBadge = '2FA';
       statusColor = PrismColors.emeraldAccent;
@@ -578,6 +597,15 @@ class _AssetGridCard extends StatelessWidget {
           quickCopy = (label: '密码', value: app.password, sensitive: true);
         } else if (app.accountId.isNotEmpty) {
           quickCopy = (label: '账号', value: app.accountId, sensitive: false);
+        }
+      case AssetCategory.developerKey:
+        final dev = item.developerKeyDetails;
+        if (dev.secretKey.isNotEmpty) {
+          quickCopy = (label: '密钥', value: dev.secretKey, sensitive: true);
+        } else if (dev.accessKeyId.isNotEmpty) {
+          quickCopy = (label: 'Key ID', value: dev.accessKeyId, sensitive: false);
+        } else if (dev.publicKey.isNotEmpty) {
+          quickCopy = (label: '公钥', value: dev.publicKey, sensitive: false);
         }
       case AssetCategory.custom:
         final c = item.customDetails;

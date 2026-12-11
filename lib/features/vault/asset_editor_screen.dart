@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/constants/app_theme.dart';
+import '../../core/crypto/password_generator.dart';
 import '../../core/models/asset_category.dart';
 import '../../core/models/custom_field.dart';
 import '../../core/models/vault_item.dart';
@@ -107,6 +109,18 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
   late TextEditingController _appRenewalCtrl;
   late TextEditingController _appDeviceCtrl;
 
+  // DeveloperKey controllers
+  late String _devKeyType;
+  late String _devEnv;
+  late TextEditingController _devProviderCtrl;
+  late TextEditingController _devEndpointCtrl;
+  late TextEditingController _devAccessKeyIdCtrl;
+  late TextEditingController _devSecretKeyCtrl;
+  late TextEditingController _devPublicKeyCtrl;
+  late TextEditingController _devPassphraseCtrl;
+  late TextEditingController _devScopesCtrl;
+  late TextEditingController _devExpiresAtCtrl;
+
   // Custom asset controllers
   late TextEditingController _cusTypeCtrl;
   late TextEditingController _cusIdCtrl;
@@ -196,6 +210,18 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
     _appRenewalCtrl = TextEditingController(text: app.renewalDate);
     _appDeviceCtrl = TextEditingController(text: app.deviceNote);
 
+    final dev = item?.developerKeyDetails ?? const DeveloperKeyDetails();
+    _devKeyType = dev.keyType.isEmpty ? 'API Key / Token' : dev.keyType;
+    _devEnv = dev.environment.isEmpty ? 'Production' : dev.environment;
+    _devProviderCtrl = TextEditingController(text: dev.provider);
+    _devEndpointCtrl = TextEditingController(text: dev.endpoint);
+    _devAccessKeyIdCtrl = TextEditingController(text: dev.accessKeyId);
+    _devSecretKeyCtrl = TextEditingController(text: dev.secretKey);
+    _devPublicKeyCtrl = TextEditingController(text: dev.publicKey);
+    _devPassphraseCtrl = TextEditingController(text: dev.passphrase);
+    _devScopesCtrl = TextEditingController(text: dev.scopes);
+    _devExpiresAtCtrl = TextEditingController(text: dev.expiresAt);
+
     final cus = item?.customDetails ?? const CustomAssetDetails();
     _cusTypeCtrl = TextEditingController(text: cus.assetType);
     _cusIdCtrl = TextEditingController(text: cus.identifier);
@@ -256,6 +282,14 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
       _appSubCtrl,
       _appRenewalCtrl,
       _appDeviceCtrl,
+      _devProviderCtrl,
+      _devEndpointCtrl,
+      _devAccessKeyIdCtrl,
+      _devSecretKeyCtrl,
+      _devPublicKeyCtrl,
+      _devPassphraseCtrl,
+      _devScopesCtrl,
+      _devExpiresAtCtrl,
       _cusTypeCtrl,
       _cusIdCtrl,
       _cusSecretCtrl,
@@ -452,6 +486,19 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
           subscriptionInfo: _appSubCtrl.text.trim(),
           renewalDate: _appRenewalCtrl.text.trim(),
           deviceNote: _appDeviceCtrl.text.trim(),
+        ).toMap();
+      case AssetCategory.developerKey:
+        return DeveloperKeyDetails(
+          keyType: _devKeyType,
+          provider: _devProviderCtrl.text.trim(),
+          environment: _devEnv,
+          endpoint: _devEndpointCtrl.text.trim(),
+          accessKeyId: _devAccessKeyIdCtrl.text.trim(),
+          secretKey: _devSecretKeyCtrl.text,
+          publicKey: _devPublicKeyCtrl.text.trim(),
+          passphrase: _devPassphraseCtrl.text,
+          scopes: _devScopesCtrl.text.trim(),
+          expiresAt: _devExpiresAtCtrl.text.trim(),
         ).toMap();
       case AssetCategory.custom:
         return CustomAssetDetails(
@@ -894,6 +941,63 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
     );
   }
 
+  Widget _buildPasswordAuditHint(String password, List<String> contextTokens) {
+    if (password.isEmpty) return const SizedBox.shrink();
+    final analysis = PasswordGenerator.analyzeStrength(
+      password,
+      contextTokens: contextTokens
+          .where((t) => t.trim().isNotEmpty)
+          .toList(growable: false),
+    );
+    final Color color;
+    switch (analysis.strength) {
+      case PasswordStrength.weak:
+        color = PrismColors.roseAccent;
+      case PasswordStrength.fair:
+        color = PrismColors.amberAccent;
+      case PasswordStrength.strong:
+        color = PrismColors.cyanAccent;
+      case PasswordStrength.veryStrong:
+        color = PrismColors.emeraldAccent;
+    }
+    final detail = analysis.findings.isNotEmpty
+        ? analysis.findings.join(' · ')
+        : analysis.hint;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, left: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              analysis.strength.label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              detail,
+              style: TextStyle(
+                fontSize: 11.5,
+                color: color,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildCategoryFields() {
     switch (_category) {
       case AssetCategory.account:
@@ -922,6 +1026,7 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
             const SizedBox(height: 10),
             TextFormField(
               controller: _accPassCtrl,
+              onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 labelText: '密码',
                 suffixIcon: IconButton(
@@ -935,6 +1040,17 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
                   icon: const Icon(Icons.auto_fix_high_rounded),
                 ),
               ),
+            ),
+            _buildPasswordAuditHint(
+              _accPassCtrl.text,
+              [
+                _titleCtrl.text,
+                _subtitleCtrl.text,
+                _accUserCtrl.text,
+                _accEmailCtrl.text,
+                _accPhoneCtrl.text,
+                _accSiteCtrl.text,
+              ],
             ),
             const SizedBox(height: 10),
             TextFormField(
@@ -1313,6 +1429,7 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
             const SizedBox(height: 10),
             TextFormField(
               controller: _appPassCtrl,
+              onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 labelText: '密码（若使用第三方授权可留空）',
                 suffixIcon: IconButton(
@@ -1326,6 +1443,17 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
                   icon: const Icon(Icons.auto_fix_high_rounded),
                 ),
               ),
+            ),
+            _buildPasswordAuditHint(
+              _appPassCtrl.text,
+              [
+                _titleCtrl.text,
+                _subtitleCtrl.text,
+                _appNameCtrl.text,
+                _appAccIdCtrl.text,
+                _appEmailCtrl.text,
+                _appPhoneCtrl.text,
+              ],
             ),
             const SizedBox(height: 10),
             TextFormField(
@@ -1363,6 +1491,162 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
             TextFormField(
               controller: _appDeviceCtrl,
               decoration: const InputDecoration(labelText: '登录设备备注'),
+            ),
+          ],
+        );
+
+      case AssetCategory.developerKey:
+        const baseKeyTypes = [
+          'API Key / Token',
+          'SSH 私钥',
+          '云服务 AK/SK',
+          '环境变量 / .env',
+          'Webhook Secret',
+          'TLS 证书 / 私钥',
+          '数据库 DSN',
+          'GPG 密钥',
+        ];
+        final keyTypeOptions = baseKeyTypes.contains(_devKeyType)
+            ? baseKeyTypes
+            : [...baseKeyTypes, _devKeyType];
+        const baseEnvs = ['Production', 'Staging', 'Development', 'Local'];
+        final envOptions =
+            baseEnvs.contains(_devEnv) ? baseEnvs : [...baseEnvs, _devEnv];
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('开发者密钥与配置字段',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _devKeyType,
+                    decoration: const InputDecoration(labelText: '密钥类型'),
+                    items: keyTypeOptions
+                        .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) setState(() => _devKeyType = v);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _devEnv,
+                    decoration: const InputDecoration(labelText: '运行环境'),
+                    items: envOptions
+                        .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) setState(() => _devEnv = v);
+                    },
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _devProviderCtrl,
+              decoration: const InputDecoration(
+                labelText: '平台 / 服务商（如：GitHub / 阿里云 / OpenAI）',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _devEndpointCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Endpoint / Host / DSN',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _devAccessKeyIdCtrl,
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 13.5),
+              decoration: const InputDecoration(
+                labelText: 'Access Key ID / 指纹',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _devSecretKeyCtrl,
+              maxLines: 4,
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 13.5),
+              decoration: InputDecoration(
+                labelText: 'Secret / 私钥 / Token',
+                alignLabelWithHint: true,
+                suffixIcon: IconButton(
+                  tooltip: '生成随机密钥',
+                  onPressed: () async {
+                    final generated = await showPasswordGeneratorSheet(context);
+                    if (generated != null) {
+                      setState(() => _devSecretKeyCtrl.text = generated);
+                    }
+                  },
+                  icon: const Icon(Icons.auto_fix_high_rounded),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _devPublicKeyCtrl,
+              maxLines: 2,
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 13.5),
+              decoration: const InputDecoration(
+                labelText: '公钥 / Public Key（可选）',
+                alignLabelWithHint: true,
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _devPassphraseCtrl,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: '私钥口令 / Passphrase（可选）',
+                suffixIcon: IconButton(
+                  tooltip: '生成强口令',
+                  onPressed: () async {
+                    final generated = await showPasswordGeneratorSheet(context);
+                    if (generated != null) {
+                      setState(() => _devPassphraseCtrl.text = generated);
+                    }
+                  },
+                  icon: const Icon(Icons.auto_fix_high_rounded),
+                ),
+              ),
+            ),
+            _buildPasswordAuditHint(
+              _devPassphraseCtrl.text,
+              [
+                _titleCtrl.text,
+                _subtitleCtrl.text,
+                _devProviderCtrl.text,
+                _devEndpointCtrl.text,
+                _devAccessKeyIdCtrl.text,
+                _devKeyType,
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _devScopesCtrl,
+              decoration: const InputDecoration(
+                labelText: '权限范围 (Scopes)',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _devExpiresAtCtrl,
+              decoration: InputDecoration(
+                labelText: '到期 / 轮换日期 (YYYY-MM-DD)',
+                suffixIcon: IconButton(
+                  tooltip: '选择日期',
+                  onPressed: () => _pickDateInto(_devExpiresAtCtrl),
+                  icon: const Icon(Icons.calendar_today_outlined),
+                ),
+              ),
             ),
           ],
         );

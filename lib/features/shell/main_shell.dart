@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:prism_ui/icons/icons.dart' as pui_icons;
 import 'package:prism_ui/prism_ui.dart' as pui;
 
 import '../../core/constants/prism_ui_support.dart';
 import '../../core/state/vault_controller.dart';
+import '../../core/storage/vault_storage.dart';
 import '../../widgets/prism_glass_surface.dart';
 import '../graph/graph_screen.dart';
 import '../settings/settings_screen.dart';
@@ -83,30 +85,6 @@ class _MainShellState extends State<MainShell> {
     });
   }
 
-  Future<void> _handleSyncPress() async {
-    if (!widget.controller.webDavConfig.isConfigured) {
-      setState(() => _selectedIndex = 3);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请先完善 WebDAV 服务器配置')),
-      );
-      return;
-    }
-
-    try {
-      final summary = await widget.controller.syncWithWebDav();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(summary)),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('同步失败：$e')),
-      );
-    }
-  }
-
   Widget _buildActionsCapsule(VaultController ctrl) {
     return PrismGlassSurface(
       variant: PrismGlassVariant.regular,
@@ -116,13 +94,18 @@ class _MainShellState extends State<MainShell> {
         child: SizedBox(
           height: 40,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
                   tooltip: ctrl.privacyMaskEnabled ? '关闭隐私遮罩' : '开启隐私遮罩',
                   visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(
+                    minWidth: 36,
+                    minHeight: 36,
+                  ),
+                  padding: EdgeInsets.zero,
                   onPressed: ctrl.togglePrivacyMask,
                   icon: Icon(
                     ctrl.privacyMaskEnabled
@@ -131,29 +114,15 @@ class _MainShellState extends State<MainShell> {
                     size: 20,
                   ),
                 ),
-                if (ctrl.webDavConfig.enabled)
-                  IconButton(
-                    tooltip: 'WebDAV 同步',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: ctrl.syncPhase == SyncPhase.syncing
-                        ? null
-                        : _handleSyncPress,
-                    icon: ctrl.syncPhase == SyncPhase.syncing
-                        ? const SizedBox(
-                            width: 17,
-                            height: 17,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Icon(
-                            ctrl.webDavConfig.isConfigured
-                                ? Icons.cloud_sync_outlined
-                                : Icons.cloud_queue_rounded,
-                            size: 20,
-                          ),
-                  ),
+                const SizedBox(width: 2),
                 IconButton(
                   tooltip: '立即锁定保险库',
                   visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(
+                    minWidth: 36,
+                    minHeight: 36,
+                  ),
+                  padding: EdgeInsets.zero,
                   onPressed: ctrl.lock,
                   icon: const Icon(Icons.lock_outline_rounded, size: 20),
                 ),
@@ -165,20 +134,66 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
+  Widget _buildAnimatedBody(
+    Widget page,
+    TabTransitionPreference tabAnimation,
+  ) {
+    final keyed = KeyedSubtree(
+      key: ValueKey<int>(_selectedIndex),
+      child: page,
+    );
+    switch (tabAnimation) {
+      case TabTransitionPreference.none:
+        return keyed;
+      case TabTransitionPreference.fade:
+        return AnimatedSwitcher(
+          duration: const Duration(milliseconds: 220),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          child: keyed,
+        );
+      case TabTransitionPreference.slide:
+        return AnimatedSwitcher(
+          duration: const Duration(milliseconds: 260),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, animation) {
+            final offsetTween = Tween<Offset>(
+              begin: const Offset(0.04, 0),
+              end: Offset.zero,
+            );
+            return FadeTransition(
+              opacity: animation,
+              child: SlideTransition(
+                position: offsetTween.animate(animation),
+                child: child,
+              ),
+            );
+          },
+          child: keyed,
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final ctrl = widget.controller;
+    final prefs = ctrl.prefs;
     final width = MediaQuery.sizeOf(context).width;
     final isWide = width >= 840;
-    final alertCount =
-        ctrl.expiringEsims.length + ctrl.expiringBankCards.length;
+    final alertCount = ctrl.expiringEsims.length +
+        ctrl.expiringBankCards.length +
+        ctrl.expiringDeveloperKeys.length;
     final scheme = Theme.of(context).colorScheme;
     final scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
+    final statusBarTop = MediaQuery.paddingOf(context).top;
 
-    final topInset =
-        isWide ? 8.0 : MediaQuery.paddingOf(context).top + kToolbarHeight;
-    final bottomInset =
-        isWide ? 24.0 : pui.NavigationDock.insetOf(context);
+    final topInset = isWide ? 8.0 : statusBarTop + 58.0;
+    final bottomInset = isWide
+        ? 24.0
+        : (prefs.floatingNavigationBar
+            ? pui.NavigationDock.insetOf(context)
+            : 20.0);
 
     final pages = [
       VaultHomeScreen(
@@ -206,32 +221,32 @@ class _MainShellState extends State<MainShell> {
     ];
 
     final actionsCapsule = _buildActionsCapsule(ctrl);
-
-    // Minimalist AppBar without top-left app icon
-    final appBar = AppBar(
-      backgroundColor: isWide ? scaffoldBg : Colors.transparent,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      forceMaterialTransparency: !isWide,
-      titleSpacing: isWide ? 24 : 18,
-      title: Text(
-        _titles[_selectedIndex],
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
-          fontWeight: FontWeight.w800,
-          fontSize: 22,
-          letterSpacing: -0.4,
-        ),
-      ),
-      actions: [
-        actionsCapsule,
-        const SizedBox(width: 12),
-      ],
+    final activeBody = _buildAnimatedBody(
+      pages[_selectedIndex],
+      prefs.tabAnimation,
     );
 
     if (isWide) {
       return Scaffold(
-        appBar: appBar,
+        appBar: AppBar(
+          backgroundColor: scaffoldBg,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          titleSpacing: 24,
+          title: Text(
+            _titles[_selectedIndex],
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 22,
+              letterSpacing: -0.4,
+            ),
+          ),
+          actions: [
+            actionsCapsule,
+            const SizedBox(width: 16),
+          ],
+        ),
         body: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -261,68 +276,175 @@ class _MainShellState extends State<MainShell> {
               ],
             ),
             VerticalDivider(width: 1, color: scheme.outline),
-            Expanded(child: pages[_selectedIndex]),
+            Expanded(child: activeBody),
           ],
         ),
       );
     }
 
+    final dockedNavBar = prefs.floatingNavigationBar
+        ? null
+        : pui.NavigationBar(
+            selectedIndex: _selectedIndex,
+            onDestinationSelected: (i) => setState(() => _selectedIndex = i),
+            destinations: [
+              pui.NavigationDestination(
+                icon: pui_icons.GlyphIcon(
+                  PrismGlyphs.vault,
+                  fill: _selectedIndex == 0 ? 1 : 0,
+                  size: 24,
+                ),
+                label: '资产库',
+              ),
+              pui.NavigationDestination(
+                icon: pui_icons.GlyphIcon(
+                  PrismGlyphs.graph,
+                  fill: _selectedIndex == 1 ? 1 : 0,
+                  size: 24,
+                ),
+                label: '图谱',
+              ),
+              pui.NavigationDestination(
+                icon: pui_icons.GlyphIcon(
+                  PrismGlyphs.tools(hasAlert: alertCount > 0),
+                  fill: _selectedIndex == 2 ? 1 : 0,
+                  size: 24,
+                ),
+                label: '安全工具',
+              ),
+              pui.NavigationDestination(
+                icon: pui_icons.GlyphIcon(
+                  PrismGlyphs.settings,
+                  fill: _selectedIndex == 3 ? 1 : 0,
+                  size: 24,
+                ),
+                label: '设置',
+              ),
+            ],
+          );
+
     return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: appBar,
+      bottomNavigationBar: dockedNavBar,
       body: Stack(
         children: [
-          Positioned.fill(child: pages[_selectedIndex]),
+          Positioned.fill(child: activeBody),
           Positioned(
             top: 0,
             left: 0,
             right: 0,
-            height: topInset + 14,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      scaffoldBg.withValues(alpha: 0.90),
-                      scaffoldBg.withValues(alpha: 0.55),
-                      scaffoldBg.withValues(alpha: 0.0),
-                    ],
+            child: _PrismTopBar(
+              title: _titles[_selectedIndex],
+              topPadding: statusBarTop,
+              scaffoldBg: scaffoldBg,
+              actions: actionsCapsule,
+            ),
+          ),
+          if (prefs.floatingNavigationBar)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: pui.NavigationDock(
+                selectedIndex: _selectedIndex,
+                onSelected: (i) => setState(() => _selectedIndex = i),
+                destinations: [
+                  const pui.NavigationDockDestination(
+                    glyph: PrismGlyphs.vault,
+                    label: '资产库',
                   ),
+                  const pui.NavigationDockDestination(
+                    glyph: PrismGlyphs.graph,
+                    label: '图谱',
+                  ),
+                  pui.NavigationDockDestination(
+                    glyph: PrismGlyphs.tools(hasAlert: alertCount > 0),
+                    label: '安全工具',
+                  ),
+                  const pui.NavigationDockDestination(
+                    glyph: PrismGlyphs.settings,
+                    label: '设置',
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PrismTopBar extends StatelessWidget {
+  final String title;
+  final double topPadding;
+  final Color scaffoldBg;
+  final Widget actions;
+
+  const _PrismTopBar({
+    required this.title,
+    required this.topPadding,
+    required this.scaffoldBg,
+    required this.actions,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0.0, 0.56, 0.84, 1.0],
+                  colors: [
+                    scaffoldBg,
+                    scaffoldBg.withValues(alpha: 0.94),
+                    scaffoldBg.withValues(alpha: 0.65),
+                    scaffoldBg.withValues(alpha: 0.0),
+                  ],
                 ),
               ),
             ),
           ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: pui.NavigationDock(
-              selectedIndex: _selectedIndex,
-              onSelected: (i) => setState(() => _selectedIndex = i),
-              destinations: [
-                const pui.NavigationDockDestination(
-                  glyph: PrismGlyphs.vault,
-                  label: '资产库',
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(20, topPadding + 6, 16, 14),
+          child: Row(
+            children: [
+              Expanded(
+                child: IgnorePointer(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 180),
+                    layoutBuilder: (currentChild, previousChildren) => Stack(
+                      alignment: Alignment.centerLeft,
+                      children: [
+                        ...previousChildren,
+                        ?currentChild,
+                      ],
+                    ),
+                    child: Text(
+                      title,
+                      key: ValueKey<String>(title),
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: onSurface,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                  ),
                 ),
-                const pui.NavigationDockDestination(
-                  glyph: PrismGlyphs.graph,
-                  label: '图谱',
-                ),
-                pui.NavigationDockDestination(
-                  glyph: PrismGlyphs.tools(hasAlert: alertCount > 0),
-                  label: '安全工具',
-                ),
-                const pui.NavigationDockDestination(
-                  glyph: PrismGlyphs.settings,
-                  label: '设置',
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 12),
+              actions,
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

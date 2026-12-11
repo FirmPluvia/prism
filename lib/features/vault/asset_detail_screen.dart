@@ -126,29 +126,6 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
                                   : null,
                             ),
                           ),
-                          if (widget.onOpenGraphForItem != null)
-                            IconButton(
-                              tooltip: '在关联图谱中分析影响',
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () {
-                                Navigator.of(context).pop();
-                                widget.onOpenGraphForItem!(item.id);
-                              },
-                              icon: const Icon(Icons.hub_outlined, size: 20),
-                            ),
-                          IconButton(
-                            tooltip: '克隆为新资产',
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => AssetEditorScreen(
-                                  controller: ctrl,
-                                  cloneFromItem: item,
-                                ),
-                              ),
-                            ),
-                            icon: const Icon(Icons.copy_all_rounded, size: 19),
-                          ),
                           IconButton(
                             tooltip: '编辑',
                             visualDensity: VisualDensity.compact,
@@ -162,14 +139,68 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
                             ),
                             icon: const Icon(Icons.edit_outlined, size: 20),
                           ),
-                          IconButton(
-                            tooltip: '删除',
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () => _confirmDelete(item),
-                            icon: const Icon(
-                              Icons.delete_outline_rounded,
-                              size: 20,
-                            ),
+                          PopupMenuButton<String>(
+                            tooltip: '更多操作',
+                            icon: const Icon(Icons.more_horiz_rounded, size: 20),
+                            padding: EdgeInsets.zero,
+                            onSelected: (action) {
+                              if (action == 'graph' &&
+                                  widget.onOpenGraphForItem != null) {
+                                Navigator.of(context).pop();
+                                widget.onOpenGraphForItem!(item.id);
+                              } else if (action == 'clone') {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => AssetEditorScreen(
+                                      controller: ctrl,
+                                      cloneFromItem: item,
+                                    ),
+                                  ),
+                                );
+                              } else if (action == 'delete') {
+                                _confirmDelete(item);
+                              }
+                            },
+                            itemBuilder: (_) => [
+                              if (widget.onOpenGraphForItem != null)
+                                const PopupMenuItem<String>(
+                                  value: 'graph',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.hub_outlined, size: 19),
+                                      SizedBox(width: 10),
+                                      Text('在关联图谱中分析影响'),
+                                    ],
+                                  ),
+                                ),
+                              const PopupMenuItem<String>(
+                                value: 'clone',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.copy_all_rounded, size: 19),
+                                    SizedBox(width: 10),
+                                    Text('克隆为新资产'),
+                                  ],
+                                ),
+                              ),
+                              PopupMenuItem<String>(
+                                value: 'delete',
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.delete_outline_rounded,
+                                      size: 19,
+                                      color: scheme.error,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Text(
+                                      '删除资产',
+                                      style: TextStyle(color: scheme.error),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -745,6 +776,70 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
           SecretFieldTile(
             label: '登录设备备注',
             value: d.deviceNote,
+            autoClearClipboard: autoClear,
+          ),
+        ];
+
+      case AssetCategory.developerKey:
+        final d = item.developerKeyDetails;
+        return [
+          SecretFieldTile(
+            label: '密钥类型',
+            value: d.keyType,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '平台 / 服务商',
+            value: d.provider,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '运行环境',
+            value: d.environment,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: 'Endpoint / Host / DSN',
+            value: d.endpoint,
+            monospace: true,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: 'Access Key ID / 指纹',
+            value: d.accessKeyId,
+            monospace: true,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: 'Secret / 私钥 / Token',
+            value: d.secretKey,
+            isSensitive: true,
+            globalMask: mask,
+            monospace: true,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '公钥 / Public Key',
+            value: d.publicKey,
+            monospace: true,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '私钥口令 (Passphrase)',
+            value: d.passphrase,
+            isSensitive: true,
+            globalMask: mask,
+            monospace: true,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '权限范围 (Scopes)',
+            value: d.scopes,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '到期 / 轮换日期',
+            value: d.expiresAt,
             autoClearClipboard: autoClear,
           ),
         ];

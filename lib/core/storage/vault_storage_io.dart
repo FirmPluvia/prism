@@ -8,7 +8,6 @@ import 'vault_storage.dart';
 
 class IoVaultStorage implements VaultStorage {
   static const String _prefsKey = 'prism_app_prefs_v1';
-  static const String _webDavKey = 'prism_webdav_encrypted_v1';
   static const String _deviceIdKey = 'prism_device_id_v1';
 
   Future<Directory> _vaultDir() async {
@@ -79,22 +78,6 @@ class IoVaultStorage implements VaultStorage {
     final file = await _vaultFile();
     if (await file.exists()) {
       await file.delete();
-    }
-  }
-
-  @override
-  Future<String?> readEncryptedWebDavConfig() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_webDavKey);
-  }
-
-  @override
-  Future<void> writeEncryptedWebDavConfig(String? encryptedPayload) async {
-    final prefs = await SharedPreferences.getInstance();
-    if (encryptedPayload == null) {
-      await prefs.remove(_webDavKey);
-    } else {
-      await prefs.setString(_webDavKey, encryptedPayload);
     }
   }
 

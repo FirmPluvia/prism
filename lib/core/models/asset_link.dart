@@ -31,6 +31,11 @@ enum LinkRelationType {
     forwardLabel: '安全恢复方式',
     reverseLabel: '可恢复账号',
   ),
+  secretOf(
+    id: 'secretOf',
+    forwardLabel: '密钥归属 / 用于',
+    reverseLabel: '关联开发密钥',
+  ),
   relatedTo(
     id: 'relatedTo',
     forwardLabel: '关联资产',

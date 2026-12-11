@@ -37,7 +37,6 @@ class VaultCrypto {
   static const String envelopeFormat = 'prism-vault';
   static const int envelopeVersion = 1;
   static const String _aadString = 'prism-vault-v1';
-  static const String _configAadString = 'prism-config-v1';
 
   final int iterations;
   final bool useIsolate;
@@ -228,45 +227,5 @@ class VaultCrypto {
         iterations: iter,
       );
     });
-  }
-
-  /// Encrypts a small configuration string (e.g. WebDAV config JSON) using a
-  /// caller-provided 256-bit key so credentials are never saved in plaintext.
-  static Future<String> encryptConfigString(
-    String plaintext,
-    SecretKey key,
-  ) async {
-    final nonce = randomBytes(12);
-    final aesGcm = AesGcm.with256bits();
-    final box = await aesGcm.encrypt(
-      utf8.encode(plaintext),
-      secretKey: key,
-      nonce: nonce,
-      aad: utf8.encode(_configAadString),
-    );
-    return jsonEncode(<String, String>{
-      'n': base64Encode(box.nonce),
-      'm': base64Encode(box.mac.bytes),
-      'c': base64Encode(box.cipherText),
-    });
-  }
-
-  static Future<String> decryptConfigString(
-    String encryptedJson,
-    SecretKey key,
-  ) async {
-    final decoded = jsonDecode(encryptedJson) as Map<String, dynamic>;
-    final box = SecretBox(
-      base64Decode(decoded['c'] as String),
-      nonce: base64Decode(decoded['n'] as String),
-      mac: Mac(base64Decode(decoded['m'] as String)),
-    );
-    final aesGcm = AesGcm.with256bits();
-    final bytes = await aesGcm.decrypt(
-      box,
-      secretKey: key,
-      aad: utf8.encode(_configAadString),
-    );
-    return utf8.decode(bytes);
   }
 }

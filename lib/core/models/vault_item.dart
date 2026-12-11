@@ -259,6 +259,60 @@ class AppIdentityDetails {
       };
 }
 
+class DeveloperKeyDetails {
+  final String keyType;
+  final String provider;
+  final String environment;
+  final String endpoint;
+  final String accessKeyId;
+  final String secretKey;
+  final String publicKey;
+  final String passphrase;
+  final String scopes;
+  final String expiresAt;
+
+  const DeveloperKeyDetails({
+    this.keyType = 'API Key / Token',
+    this.provider = '',
+    this.environment = 'Production',
+    this.endpoint = '',
+    this.accessKeyId = '',
+    this.secretKey = '',
+    this.publicKey = '',
+    this.passphrase = '',
+    this.scopes = '',
+    this.expiresAt = '',
+  });
+
+  factory DeveloperKeyDetails.fromMap(Map<String, dynamic> map) {
+    return DeveloperKeyDetails(
+      keyType: map['keyType'] as String? ?? 'API Key / Token',
+      provider: map['provider'] as String? ?? '',
+      environment: map['environment'] as String? ?? 'Production',
+      endpoint: map['endpoint'] as String? ?? '',
+      accessKeyId: map['accessKeyId'] as String? ?? '',
+      secretKey: map['secretKey'] as String? ?? '',
+      publicKey: map['publicKey'] as String? ?? '',
+      passphrase: map['passphrase'] as String? ?? '',
+      scopes: map['scopes'] as String? ?? '',
+      expiresAt: map['expiresAt'] as String? ?? '',
+    );
+  }
+
+  Map<String, dynamic> toMap() => <String, dynamic>{
+        'keyType': keyType,
+        'provider': provider,
+        'environment': environment,
+        'endpoint': endpoint,
+        'accessKeyId': accessKeyId,
+        'secretKey': secretKey,
+        'publicKey': publicKey,
+        'passphrase': passphrase,
+        'scopes': scopes,
+        'expiresAt': expiresAt,
+      };
+}
+
 class CustomAssetDetails {
   final String assetType;
   final String identifier;
@@ -332,6 +386,8 @@ class VaultItem {
   BankCardDetails get bankCardDetails => BankCardDetails.fromMap(details);
   EsimDetails get esimDetails => EsimDetails.fromMap(details);
   AppIdentityDetails get appIdentityDetails => AppIdentityDetails.fromMap(details);
+  DeveloperKeyDetails get developerKeyDetails =>
+      DeveloperKeyDetails.fromMap(details);
   CustomAssetDetails get customDetails => CustomAssetDetails.fromMap(details);
 
   String? get primaryPassword {
@@ -342,6 +398,9 @@ class VaultItem {
       case AssetCategory.appIdentity:
         final p = appIdentityDetails.password;
         return p.isEmpty ? null : p;
+      case AssetCategory.developerKey:
+        final p = developerKeyDetails.passphrase;
+        return p.isEmpty ? null : p;
       case AssetCategory.custom:
         final p = customDetails.secret;
         return p.isEmpty ? null : p;
@@ -349,6 +408,31 @@ class VaultItem {
       case AssetCategory.esim:
         return null;
     }
+  }
+
+  List<String> get passwordContextTokens {
+    final tokens = <String>[title, subtitle];
+    switch (category) {
+      case AssetCategory.account:
+        final d = accountDetails;
+        tokens.addAll([d.username, d.email, d.phone, d.website]);
+      case AssetCategory.appIdentity:
+        final d = appIdentityDetails;
+        tokens.addAll([d.appName, d.accountId, d.email, d.phone]);
+      case AssetCategory.developerKey:
+        final d = developerKeyDetails;
+        tokens.addAll([d.provider, d.endpoint, d.accessKeyId, d.keyType]);
+      case AssetCategory.custom:
+        final d = customDetails;
+        tokens.addAll([d.assetType, d.identifier]);
+      case AssetCategory.bankCard:
+        final d = bankCardDetails;
+        tokens.addAll([d.bankName, d.cardholderName]);
+      case AssetCategory.esim:
+        final d = esimDetails;
+        tokens.addAll([d.provider, d.phoneNumber]);
+    }
+    return tokens.where((t) => t.trim().isNotEmpty).toList();
   }
 
   String? get totpSecret {
@@ -382,6 +466,11 @@ class VaultItem {
       case AssetCategory.appIdentity:
         final d = appIdentityDetails;
         return [d.appName, d.accountId.isNotEmpty ? d.accountId : d.email]
+            .where((e) => e.isNotEmpty)
+            .join(' · ');
+      case AssetCategory.developerKey:
+        final d = developerKeyDetails;
+        return [d.provider, d.keyType, d.environment]
             .where((e) => e.isNotEmpty)
             .join(' · ');
       case AssetCategory.custom:
@@ -434,6 +523,17 @@ class VaultItem {
           d.phone,
           d.oauthProvider,
           d.subscriptionInfo,
+        ]);
+      case AssetCategory.developerKey:
+        final d = developerKeyDetails;
+        buffer.addAll([
+          d.keyType,
+          d.provider,
+          d.environment,
+          d.endpoint,
+          d.accessKeyId,
+          d.scopes,
+          d.expiresAt,
         ]);
       case AssetCategory.custom:
         final d = customDetails;

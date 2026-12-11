@@ -99,8 +99,44 @@ void main() {
       final analysis = PasswordGenerator.analyzeStrength(pwd);
       expect(analysis.strength, PasswordStrength.veryStrong);
 
+      const cleanStrong = 'K9#vQ2!mX8@pR5\$tL7&w';
+      final cleanAnalysis = PasswordGenerator.analyzeStrength(cleanStrong);
+      expect(cleanAnalysis.strength, PasswordStrength.veryStrong);
+      expect(cleanAnalysis.findings, isEmpty);
+
       final weak = PasswordGenerator.analyzeStrength('123456');
       expect(weak.strength, PasswordStrength.weak);
+    });
+
+    test('detects leetspeak dictionary, keyboard walks, sequences, repeats, dates, and context',
+        () {
+      final leetDict = PasswordGenerator.analyzeStrength('P@ssw0rd!2026');
+      expect(leetDict.strength, isNot(PasswordStrength.strong));
+      expect(leetDict.strength, isNot(PasswordStrength.veryStrong));
+      expect(leetDict.findings, contains('包含常见弱口令或变体'));
+      expect(leetDict.findings, contains('包含常见年份或日期格式'));
+
+      final keyboard = PasswordGenerator.analyzeStrength('Qwerty1234!');
+      expect(keyboard.findings, contains('包含键盘连续按键序列'));
+      expect(keyboard.strength, isNot(PasswordStrength.strong));
+      expect(keyboard.strength, isNot(PasswordStrength.veryStrong));
+
+      final seq = PasswordGenerator.analyzeStrength('Abcd1234!@');
+      expect(seq.findings, contains('包含连续递增或递减字符'));
+
+      final repeat = PasswordGenerator.analyzeStrength('ababab12!@');
+      expect(repeat.findings, contains('存在明显重复字符或片段'));
+
+      final dated = PasswordGenerator.analyzeStrength('Summer2026!');
+      expect(dated.findings, contains('包含常见年份或日期格式'));
+
+      final contextHit = PasswordGenerator.analyzeStrength(
+        'AlexOrbit#99',
+        contextTokens: ['alex.orbit.demo@gmail.com', 'Google 主力邮箱'],
+      );
+      expect(contextHit.findings, contains('包含当前账号/标题/邮箱等关联信息'));
+      expect(contextHit.strength, isNot(PasswordStrength.strong));
+      expect(contextHit.strength, isNot(PasswordStrength.veryStrong));
     });
   });
 }
