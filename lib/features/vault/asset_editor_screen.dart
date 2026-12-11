@@ -15,12 +15,14 @@ import 'link_picker_dialog.dart';
 class AssetEditorScreen extends StatefulWidget {
   final VaultController controller;
   final VaultItem? editingItem;
+  final VaultItem? cloneFromItem;
   final AssetCategory? initialCategory;
 
   const AssetEditorScreen({
     super.key,
     required this.controller,
     this.editingItem,
+    this.cloneFromItem,
     this.initialCategory,
   });
 
@@ -40,6 +42,7 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
   String? _customIconBase64;
   String? _customIconPackage;
   String? _customIconLabel;
+  String? _presetIconKey;
 
   // Common controllers
   late TextEditingController _titleCtrl;
@@ -115,17 +118,22 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
   @override
   void initState() {
     super.initState();
-    final item = widget.editingItem;
+    final item = widget.editingItem ?? widget.cloneFromItem;
+    final isClone = widget.editingItem == null && widget.cloneFromItem != null;
     _category =
         item?.category ?? widget.initialCategory ?? AssetCategory.account;
-    _isFavorite = item?.isFavorite ?? false;
+    _isFavorite = isClone ? false : (item?.isFavorite ?? false);
     _tags = List<String>.from(item?.tags ?? const []);
     _customFields = List<CustomField>.from(item?.customFields ?? const []);
     _customIconBase64 = item?.customIconBase64;
     _customIconPackage = item?.customIconPackage;
     _customIconLabel = item?.customIconLabel;
+    _presetIconKey = item?.presetIconKey;
 
-    _titleCtrl = TextEditingController(text: item?.title ?? '');
+    final rawTitle = item?.title ?? '';
+    _titleCtrl = TextEditingController(
+      text: isClone && rawTitle.isNotEmpty ? '$rawTitle（副本）' : rawTitle,
+    );
     _subtitleCtrl = TextEditingController(text: item?.subtitle ?? '');
     _notesCtrl = TextEditingController(text: item?.notes ?? '');
 
@@ -474,6 +482,7 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
         customIconBase64: _customIconBase64,
         customIconPackage: _customIconPackage,
         customIconLabel: _customIconLabel,
+        presetIconKey: _presetIconKey,
         createdAt: widget.editingItem?.createdAt ?? now,
         updatedAt: now,
       );
@@ -498,7 +507,8 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
   Future<void> _pickAppIcon() async {
     final result = await showAppIconPickerSheet(
       context,
-      hasCustomIcon: _customIconBase64 != null,
+      hasCustomIcon: _customIconBase64 != null || _presetIconKey != null,
+      accentColor: _category.accentColor,
     );
     if (result == null || !mounted) return;
 
@@ -507,12 +517,14 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
         _customIconBase64 = null;
         _customIconPackage = null;
         _customIconLabel = null;
+        _presetIconKey = null;
       } else {
         _customIconBase64 = result.iconBase64;
         _customIconPackage = result.packageName;
         _customIconLabel = result.appName;
+        _presetIconKey = result.presetIconKey;
         final appName = result.appName?.trim() ?? '';
-        if (appName.isNotEmpty) {
+        if (result.iconBase64 != null && appName.isNotEmpty) {
           if (_titleCtrl.text.trim().isEmpty) {
             _titleCtrl.text = appName;
           }
@@ -531,6 +543,8 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
     final hasOtherItems = widget.controller.activeItems
         .any((e) => e.id != (widget.editingItem?.id ?? ''));
     final scheme = Theme.of(context).colorScheme;
+    final hasAnyCustomIcon =
+        _customIconBase64 != null || _presetIconKey != null;
 
     return Scaffold(
       appBar: AppBar(
@@ -587,53 +601,94 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
                   children: [
                     Row(
                       children: [
-                        AssetAvatar.raw(
-                          category: _category,
-                          customIconBase64: _customIconBase64,
-                          size: 52,
-                          borderRadius: 14,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                        InkWell(
+                          onTap: _pickAppIcon,
+                          borderRadius: BorderRadius.circular(14),
+                          child: Stack(
+                            clipBehavior: Clip.none,
                             children: [
-                              Text(
-                                _customIconLabel ?? '${_category.shortLabel}默认图标',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 14,
-                                ),
+                              AssetAvatar.raw(
+                                category: _category,
+                                customIconBase64: _customIconBase64,
+                                presetIconKey: _presetIconKey,
+                                size: 54,
+                                borderRadius: 14,
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                _customIconPackage ?? '可选择本机已安装应用图标',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: scheme.onSurfaceVariant,
+                              Positioned(
+                                right: -4,
+                                bottom: -4,
+                                child: Container(
+                                  width: 20,
+                                  height: 20,
+                                  decoration: BoxDecoration(
+                                    color: scheme.primary,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: scheme.surface,
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                  child: const Icon(
+                                    Icons.apps_rounded,
+                                    size: 11,
+                                    color: Colors.white,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        FilledButton.tonalIcon(
-                          onPressed: _pickAppIcon,
-                          icon: const Icon(Icons.apps_rounded, size: 17),
-                          label: const Text('选择应用图标'),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: InkWell(
+                            onTap: _pickAppIcon,
+                            borderRadius: BorderRadius.circular(10),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _customIconLabel ??
+                                        '${_category.shortLabel}默认图标',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    _customIconPackage ?? '点击更换本机应用或简约图标',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
-                        if (_customIconBase64 != null)
+                        IconButton.filledTonal(
+                          tooltip: '选择本机应用或简约图标',
+                          onPressed: _pickAppIcon,
+                          icon: const Icon(Icons.apps_rounded, size: 20),
+                        ),
+                        if (hasAnyCustomIcon)
                           IconButton(
                             tooltip: '恢复默认分类图标',
                             onPressed: () => setState(() {
                               _customIconBase64 = null;
                               _customIconPackage = null;
                               _customIconLabel = null;
+                              _presetIconKey = null;
                             }),
-                            icon: const Icon(Icons.restart_alt_rounded),
+                            icon: const Icon(Icons.restart_alt_rounded,
+                                size: 20),
                           ),
                       ],
                     ),

@@ -726,6 +726,65 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 6),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
+                  title: const Text('系统生物识别解锁（指纹 / 面容）'),
+                  subtitle: Text(
+                    ctrl.biometricAvailable
+                        ? (ctrl.biometricEnabled
+                            ? '已绑定系统硬件密钥库，可快速解密进入'
+                            : '点击开启以绑定本机指纹或面容')
+                        : '当前设备暂不支持或未录入系统生物识别',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  value: ctrl.biometricEnabled,
+                  onChanged: !ctrl.biometricAvailable
+                      ? null
+                      : (v) async {
+                          if (v) {
+                            final res = await ctrl.enableBiometricUnlock();
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  res.ok
+                                      ? '已开启系统生物识别解锁'
+                                      : (res.message.isNotEmpty
+                                          ? res.message
+                                          : '未能开启生物识别'),
+                                ),
+                              ),
+                            );
+                          } else {
+                            await ctrl.disableBiometricUnlock();
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('已关闭系统生物识别解锁')),
+                            );
+                          }
+                        },
+                ),
+                if (ctrl.biometricEnabled)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('打开锁定页时自动唤起生物识别'),
+                    value: prefs.biometricAutoPrompt,
+                    onChanged: (v) => ctrl.updatePreferences(
+                      prefs.copyWith(biometricAutoPrompt: v),
+                    ),
+                  ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('防截屏与多任务预览保护'),
+                  subtitle: const Text(
+                    '阻止系统截图与后台多任务预览泄露敏感信息（Android）',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  value: prefs.preventScreenshots,
+                  onChanged: (v) => ctrl.updatePreferences(
+                    prefs.copyWith(preventScreenshots: v),
+                  ),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
                   title: const Text('默认开启敏感字段隐私遮罩'),
                   value: prefs.defaultPrivacyMask,
                   onChanged: (v) => ctrl.updatePreferences(
@@ -772,6 +831,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
               ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Center(
+          child: Text(
+            '棱镜保险库 rev #${ctrl.document?.revision ?? 1} · ${ctrl.activeItems.length} 项资产 · ${ctrl.activeLinks.length} 条关联',
+            style: TextStyle(
+              fontSize: 12,
+              color: scheme.onSurfaceVariant,
             ),
           ),
         ),

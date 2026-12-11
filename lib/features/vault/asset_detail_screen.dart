@@ -117,6 +117,18 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
                   icon: const Icon(Icons.hub_outlined),
                 ),
               IconButton(
+                tooltip: '克隆为新资产',
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => AssetEditorScreen(
+                      controller: ctrl,
+                      cloneFromItem: item,
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.copy_all_rounded),
+              ),
+              IconButton(
                 tooltip: '编辑',
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute(

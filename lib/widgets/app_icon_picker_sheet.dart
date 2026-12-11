@@ -3,18 +3,23 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/constants/preset_icons.dart';
 import '../core/services/installed_apps_service.dart';
+
+enum _PickerTab { installedApps, presetSymbols }
 
 class AppIconPickResult {
   final String? iconBase64;
   final String? packageName;
   final String? appName;
+  final String? presetIconKey;
   final bool cleared;
 
   const AppIconPickResult({
     this.iconBase64,
     this.packageName,
     this.appName,
+    this.presetIconKey,
     this.cleared = false,
   });
 }
@@ -23,6 +28,7 @@ Future<AppIconPickResult?> showAppIconPickerSheet(
   BuildContext context, {
   InstalledAppsService? service,
   bool hasCustomIcon = false,
+  Color? accentColor,
 }) {
   return showModalBottomSheet<AppIconPickResult>(
     context: context,
@@ -31,6 +37,7 @@ Future<AppIconPickResult?> showAppIconPickerSheet(
     builder: (ctx) => _AppIconPickerSheet(
       service: service ?? InstalledAppsService.instance,
       hasCustomIcon: hasCustomIcon,
+      accentColor: accentColor,
     ),
   );
 }
@@ -38,10 +45,12 @@ Future<AppIconPickResult?> showAppIconPickerSheet(
 class _AppIconPickerSheet extends StatefulWidget {
   final InstalledAppsService service;
   final bool hasCustomIcon;
+  final Color? accentColor;
 
   const _AppIconPickerSheet({
     required this.service,
     required this.hasCustomIcon,
+    this.accentColor,
   });
 
   @override
@@ -50,12 +59,16 @@ class _AppIconPickerSheet extends StatefulWidget {
 
 class _AppIconPickerSheetState extends State<_AppIconPickerSheet> {
   final _searchCtrl = TextEditingController();
+  late _PickerTab _tab;
   late Future<List<InstalledAppInfo>> _appsFuture;
   bool _picking = false;
 
   @override
   void initState() {
     super.initState();
+    _tab = widget.service.isSupported
+        ? _PickerTab.installedApps
+        : _PickerTab.presetSymbols;
     _appsFuture = widget.service.listInstalledApps();
   }
 
@@ -89,10 +102,20 @@ class _AppIconPickerSheetState extends State<_AppIconPickerSheet> {
     }
   }
 
+  void _selectPreset(PresetIconOption option) {
+    Navigator.of(context).pop(
+      AppIconPickResult(
+        presetIconKey: option.key,
+        appName: option.label,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final maxH = MediaQuery.sizeOf(context).height * 0.78;
+    final accent = widget.accentColor ?? scheme.primary;
 
     return SizedBox(
       height: maxH,
@@ -109,41 +132,51 @@ class _AppIconPickerSheetState extends State<_AppIconPickerSheet> {
             Row(
               children: [
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '选择本机应用图标',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '从设备已安装应用中读取图标作为资产头像',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: scheme.onSurfaceVariant,
+                  child: Text(
+                    '选择图标',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
                         ),
-                      ),
-                    ],
                   ),
                 ),
                 if (widget.hasCustomIcon)
-                  TextButton(
+                  IconButton(
+                    tooltip: '恢复默认图标',
                     onPressed: () => Navigator.of(context).pop(
                       const AppIconPickResult(cleared: true),
                     ),
-                    child: const Text('恢复默认'),
+                    icon: const Icon(Icons.restart_alt_rounded),
                   ),
               ],
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<_PickerTab>(
+                segments: const [
+                  ButtonSegment(
+                    value: _PickerTab.installedApps,
+                    icon: Icon(Icons.android_rounded, size: 17),
+                    label: Text('本机应用'),
+                  ),
+                  ButtonSegment(
+                    value: _PickerTab.presetSymbols,
+                    icon: Icon(Icons.grid_view_rounded, size: 17),
+                    label: Text('简约图标'),
+                  ),
+                ],
+                selected: {_tab},
+                onSelectionChanged: (sel) => setState(() => _tab = sel.first),
+              ),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _searchCtrl,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                hintText: '搜索应用名称或包名（如：微信、Alipay、Chrome）...',
+                hintText: _tab == _PickerTab.installedApps
+                    ? '搜索应用名称或包名...'
+                    : '搜索图标（如：邮箱、银行、服务器）...',
                 prefixIcon: const Icon(Icons.search_rounded),
                 suffixIcon: _searchCtrl.text.isNotEmpty
                     ? IconButton(
@@ -158,105 +191,172 @@ class _AppIconPickerSheetState extends State<_AppIconPickerSheet> {
             ),
             const SizedBox(height: 14),
             Expanded(
-              child: !widget.service.isSupported
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.android_rounded,
-                              size: 46,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                            const SizedBox(height: 10),
-                            const Text(
-                              '仅 Android 设备支持读取本机已安装应用列表',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 15,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              '在 Android 手机端选择并保存后，所选应用图标也会随密文同步到其他平台显示。',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  : FutureBuilder<List<InstalledAppInfo>>(
-                      future: _appsFuture,
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState ==
-                            ConnectionState.waiting) {
-                          return const Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                CircularProgressIndicator(),
-                                SizedBox(height: 12),
-                                Text('正在读取本机应用列表...'),
-                              ],
-                            ),
-                          );
-                        }
-
-                        final allApps = snapshot.data ?? const [];
-                        final q = _searchCtrl.text.trim().toLowerCase();
-                        final apps = q.isEmpty
-                            ? allApps
-                            : allApps
-                                .where((a) =>
-                                    a.appName.toLowerCase().contains(q) ||
-                                    a.packageName.toLowerCase().contains(q))
-                                .toList();
-
-                        if (apps.isEmpty) {
-                          return Center(
-                            child: Text(
-                              allApps.isEmpty
-                                  ? '未获取到可启动应用，请检查系统应用列表权限'
-                                  : '没有匹配「${_searchCtrl.text.trim()}」的应用',
-                              style: TextStyle(
-                                color: scheme.onSurfaceVariant,
-                                fontSize: 13.5,
-                              ),
-                            ),
-                          );
-                        }
-
-                        return GridView.builder(
-                          gridDelegate:
-                              const SliverGridDelegateWithMaxCrossAxisExtent(
-                            maxCrossAxisExtent: 98,
-                            mainAxisSpacing: 10,
-                            crossAxisSpacing: 8,
-                            childAspectRatio: 0.82,
-                          ),
-                          itemCount: apps.length,
-                          itemBuilder: (_, index) {
-                            final app = apps[index];
-                            return _InstalledAppTile(
-                              app: app,
-                              service: widget.service,
-                              onTap: () => _selectApp(app),
-                            );
-                          },
-                        );
-                      },
-                    ),
+              child: _tab == _PickerTab.presetSymbols
+                  ? _buildPresetGrid(accent, scheme)
+                  : _buildInstalledAppsGrid(scheme),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildPresetGrid(Color accent, ColorScheme scheme) {
+    final q = _searchCtrl.text.trim().toLowerCase();
+    final filtered = q.isEmpty
+        ? PresetIcons.all
+        : PresetIcons.all
+            .where((e) =>
+                e.label.toLowerCase().contains(q) ||
+                e.key.toLowerCase().contains(q))
+            .toList();
+
+    if (filtered.isEmpty) {
+      return Center(
+        child: Text(
+          '没有匹配的简约图标',
+          style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13.5),
+        ),
+      );
+    }
+
+    return GridView.builder(
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 92,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 8,
+        childAspectRatio: 0.9,
+      ),
+      itemCount: filtered.length,
+      itemBuilder: (_, index) {
+        final opt = filtered[index];
+        return InkWell(
+          onTap: () => _selectPreset(opt),
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Icon(opt.icon, color: accent, size: 24),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  opt.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildInstalledAppsGrid(ColorScheme scheme) {
+    if (!widget.service.isSupported) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.android_rounded,
+                size: 46,
+                color: scheme.onSurfaceVariant,
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                '仅 Android 设备可读取本机已安装应用',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '可先切换上方「简约图标」挑选内置矢量图标。',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return FutureBuilder<List<InstalledAppInfo>>(
+      future: _appsFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 12),
+                Text('正在读取本机应用列表...'),
+              ],
+            ),
+          );
+        }
+
+        final allApps = snapshot.data ?? const [];
+        final q = _searchCtrl.text.trim().toLowerCase();
+        final apps = q.isEmpty
+            ? allApps
+            : allApps
+                .where((a) =>
+                    a.appName.toLowerCase().contains(q) ||
+                    a.packageName.toLowerCase().contains(q))
+                .toList();
+
+        if (apps.isEmpty) {
+          return Center(
+            child: Text(
+              allApps.isEmpty
+                  ? '未获取到可启动应用，可切换「简约图标」标签选择'
+                  : '没有匹配「${_searchCtrl.text.trim()}」的应用',
+              style: TextStyle(
+                color: scheme.onSurfaceVariant,
+                fontSize: 13.5,
+              ),
+            ),
+          );
+        }
+
+        return GridView.builder(
+          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: 98,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 8,
+            childAspectRatio: 0.82,
+          ),
+          itemCount: apps.length,
+          itemBuilder: (_, index) {
+            final app = apps[index];
+            return _InstalledAppTile(
+              app: app,
+              service: widget.service,
+              onTap: () => _selectApp(app),
+            );
+          },
+        );
+      },
     );
   }
 }

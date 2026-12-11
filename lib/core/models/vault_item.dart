@@ -302,6 +302,7 @@ class VaultItem {
   final String? customIconBase64;
   final String? customIconPackage;
   final String? customIconLabel;
+  final String? presetIconKey;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -319,6 +320,7 @@ class VaultItem {
     this.customIconBase64,
     this.customIconPackage,
     this.customIconLabel,
+    this.presetIconKey,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -457,6 +459,7 @@ class VaultItem {
     String? customIconBase64,
     String? customIconPackage,
     String? customIconLabel,
+    String? presetIconKey,
     bool clearCustomIcon = false,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -482,6 +485,8 @@ class VaultItem {
       customIconLabel: clearCustomIcon
           ? null
           : (customIconLabel ?? this.customIconLabel),
+      presetIconKey:
+          clearCustomIcon ? null : (presetIconKey ?? this.presetIconKey),
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
@@ -501,6 +506,7 @@ class VaultItem {
         if (customIconBase64 != null) 'customIconBase64': customIconBase64,
         if (customIconPackage != null) 'customIconPackage': customIconPackage,
         if (customIconLabel != null) 'customIconLabel': customIconLabel,
+        if (presetIconKey != null) 'presetIconKey': presetIconKey,
         'createdAt': createdAt.toUtc().toIso8601String(),
         'updatedAt': updatedAt.toUtc().toIso8601String(),
         'deletedAt': deletedAt?.toUtc().toIso8601String(),
@@ -528,6 +534,7 @@ class VaultItem {
       customIconBase64: json['customIconBase64'] as String?,
       customIconPackage: json['customIconPackage'] as String?,
       customIconLabel: json['customIconLabel'] as String?,
+      presetIconKey: json['presetIconKey'] as String?,
       createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '')?.toUtc() ??
           now,
       updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? '')?.toUtc() ??

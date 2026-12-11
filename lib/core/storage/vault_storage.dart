@@ -26,12 +26,16 @@ class AppPreferences {
   final int autoLockMinutes;
   final bool autoClearClipboard;
   final bool defaultPrivacyMask;
+  final bool biometricAutoPrompt;
+  final bool preventScreenshots;
 
   const AppPreferences({
     this.theme = AppThemePreference.light,
     this.autoLockMinutes = 5,
     this.autoClearClipboard = true,
     this.defaultPrivacyMask = true,
+    this.biometricAutoPrompt = true,
+    this.preventScreenshots = true,
   });
 
   AppPreferences copyWith({
@@ -39,12 +43,16 @@ class AppPreferences {
     int? autoLockMinutes,
     bool? autoClearClipboard,
     bool? defaultPrivacyMask,
+    bool? biometricAutoPrompt,
+    bool? preventScreenshots,
   }) {
     return AppPreferences(
       theme: theme ?? this.theme,
       autoLockMinutes: autoLockMinutes ?? this.autoLockMinutes,
       autoClearClipboard: autoClearClipboard ?? this.autoClearClipboard,
       defaultPrivacyMask: defaultPrivacyMask ?? this.defaultPrivacyMask,
+      biometricAutoPrompt: biometricAutoPrompt ?? this.biometricAutoPrompt,
+      preventScreenshots: preventScreenshots ?? this.preventScreenshots,
     );
   }
 
@@ -53,6 +61,8 @@ class AppPreferences {
         'autoLockMinutes': autoLockMinutes,
         'autoClearClipboard': autoClearClipboard,
         'defaultPrivacyMask': defaultPrivacyMask,
+        'biometricAutoPrompt': biometricAutoPrompt,
+        'preventScreenshots': preventScreenshots,
       };
 
   String toJsonString() => jsonEncode(toJson());
@@ -63,6 +73,8 @@ class AppPreferences {
       autoLockMinutes: (json['autoLockMinutes'] as num?)?.toInt() ?? 5,
       autoClearClipboard: json['autoClearClipboard'] as bool? ?? true,
       defaultPrivacyMask: json['defaultPrivacyMask'] as bool? ?? true,
+      biometricAutoPrompt: json['biometricAutoPrompt'] as bool? ?? true,
+      preventScreenshots: json['preventScreenshots'] as bool? ?? true,
     );
   }
 

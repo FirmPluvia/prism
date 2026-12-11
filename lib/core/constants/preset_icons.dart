@@ -1,0 +1,50 @@
+import 'package:material_ui/material_ui.dart';
+
+class PresetIconOption {
+  final String key;
+  final String label;
+  final IconData icon;
+
+  const PresetIconOption({
+    required this.key,
+    required this.label,
+    required this.icon,
+  });
+}
+
+class PresetIcons {
+  static const List<PresetIconOption> all = [
+    PresetIconOption(key: 'mail', label: '邮箱', icon: Icons.mail_outline_rounded),
+    PresetIconOption(key: 'cloud', label: '云服务', icon: Icons.cloud_outlined),
+    PresetIconOption(key: 'bank', label: '银行', icon: Icons.account_balance_rounded),
+    PresetIconOption(key: 'card', label: '卡片', icon: Icons.credit_card_rounded),
+    PresetIconOption(key: 'sim', label: 'SIM卡', icon: Icons.sim_card_outlined),
+    PresetIconOption(key: 'phone', label: '电话', icon: Icons.phone_iphone_rounded),
+    PresetIconOption(key: 'code', label: '开发', icon: Icons.code_rounded),
+    PresetIconOption(key: 'terminal', label: '终端', icon: Icons.terminal_rounded),
+    PresetIconOption(key: 'server', label: '服务器', icon: Icons.dns_outlined),
+    PresetIconOption(key: 'wallet', label: '钱包', icon: Icons.account_balance_wallet_outlined),
+    PresetIconOption(key: 'shield', label: '安全', icon: Icons.shield_outlined),
+    PresetIconOption(key: 'key', label: '密钥', icon: Icons.vpn_key_outlined),
+    PresetIconOption(key: 'shop', label: '购物', icon: Icons.shopping_bag_outlined),
+    PresetIconOption(key: 'music', label: '音乐', icon: Icons.music_note_rounded),
+    PresetIconOption(key: 'video', label: '影视', icon: Icons.play_circle_outline_rounded),
+    PresetIconOption(key: 'chat', label: '社交', icon: Icons.forum_outlined),
+    PresetIconOption(key: 'flight', label: '出行', icon: Icons.flight_takeoff_rounded),
+    PresetIconOption(key: 'doc', label: '文档', icon: Icons.description_outlined),
+    PresetIconOption(key: 'game', label: '游戏', icon: Icons.sports_esports_outlined),
+    PresetIconOption(key: 'ai', label: '智能', icon: Icons.auto_awesome_outlined),
+    PresetIconOption(key: 'globe', label: '网站', icon: Icons.language_rounded),
+    PresetIconOption(key: 'work', label: '办公', icon: Icons.work_outline_rounded),
+    PresetIconOption(key: 'home', label: '家庭', icon: Icons.home_outlined),
+    PresetIconOption(key: 'star', label: '常用', icon: Icons.star_outline_rounded),
+  ];
+
+  static PresetIconOption? byKey(String? key) {
+    if (key == null || key.isEmpty) return null;
+    for (final item in all) {
+      if (item.key == key) return item;
+    }
+    return null;
+  }
+}

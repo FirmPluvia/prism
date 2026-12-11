@@ -1,7 +1,8 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:prism/app.dart';
 import 'package:prism/core/crypto/vault_crypto.dart';
+import 'package:prism/core/services/device_security_service.dart';
 import 'package:prism/core/state/vault_controller.dart';
 import 'package:prism/core/storage/vault_storage.dart';
 import 'package:prism/widgets/prism_logo.dart';
@@ -52,7 +53,7 @@ class _InMemoryVaultStorage implements VaultStorage {
 
 void main() {
   testWidgets(
-      'Light theme default, no AppBar logo, graph fit controls, collapsed WebDAV, icon picker, and responsive layout',
+      'Light theme default, no AppBar logo, graph controls, collapsed WebDAV, icon-only picker, sort & quick copy',
       (WidgetTester tester) async {
     // 1. Mobile viewport (390x844)
     tester.view.physicalSize = const Size(390, 844);
@@ -63,9 +64,16 @@ void main() {
     });
 
     final storage = _InMemoryVaultStorage();
+    final unavailableSecurity = DeviceSecurityService(
+      availabilityLoader: () async => BiometricAvailability.unavailable,
+      hasSecretLoader: () async => false,
+      disableHandler: () async {},
+      screenProtectionHandler: (_) async {},
+    );
     final controller = VaultController(
       storage: storage,
       crypto: const VaultCrypto(iterations: 1000, useIsolate: false),
+      securityService: unavailableSecurity,
     );
     await controller.init();
 
@@ -98,6 +106,8 @@ void main() {
     );
     expect(find.text('Google 主力邮箱'), findsOneWidget);
     expect(find.text('Giffgaff 英国保号 eSIM'), findsOneWidget);
+    expect(find.byIcon(Icons.sort_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.copy_rounded), findsWidgets);
 
     // Navigate to Graph tab and verify upgraded controls
     await tester.tap(find.text('图谱'));
@@ -116,19 +126,21 @@ void main() {
     expect(find.text('WebDAV 云端加密同步'), findsOneWidget);
     expect(find.text('已关闭 · 点击开启并配置'), findsOneWidget);
     expect(find.text('WebDAV 服务器地址'), findsNothing);
+    expect(find.text('防截屏与多任务预览保护'), findsOneWidget);
 
     // Tapping WebDAV header expands full WebDAV settings
     await tester.tap(find.text('WebDAV 云端加密同步'));
     await tester.pumpAndSettle();
     expect(find.text('WebDAV 服务器地址'), findsOneWidget);
 
-    // Navigate back to Vault and open editor (verify app icon picker button)
+    // Navigate back to Vault and open editor (verify icon-only picker trigger)
     await tester.tap(find.text('资产库'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('新增资产'));
     await tester.pumpAndSettle();
 
-    expect(find.text('选择应用图标'), findsOneWidget);
+    expect(find.text('选择应用图标'), findsNothing);
+    expect(find.byIcon(Icons.apps_rounded), findsWidgets);
 
     await tester.enterText(
       find.widgetWithText(TextFormField, '资产名称 *'),
@@ -144,5 +156,72 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.text('Cloudflare 域名账号'), findsOneWidget);
+  });
+
+  testWidgets('Biometric enable, manual lock suppression, and biometric unlock',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    String? savedSecret;
+    final storage = _InMemoryVaultStorage();
+    final mockSecurity = DeviceSecurityService(
+      availabilityLoader: () async => const BiometricAvailability(
+        available: true,
+        strongAvailable: true,
+      ),
+      hasSecretLoader: () async => savedSecret != null,
+      enableHandler: (secret) async {
+        savedSecret = secret;
+        return const BiometricAuthResult(ok: true);
+      },
+      authenticateHandler: () async => BiometricAuthResult(
+        ok: savedSecret != null,
+        secret: savedSecret,
+      ),
+      disableHandler: () async {
+        savedSecret = null;
+      },
+      screenProtectionHandler: (_) async {},
+    );
+
+    final controller = VaultController(
+      storage: storage,
+      crypto: const VaultCrypto(iterations: 1000, useIsolate: false),
+      securityService: mockSecurity,
+    );
+    await controller.init();
+
+    await tester.pumpWidget(PrismApp(controller: controller));
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'BioPass#2026');
+    await tester.enterText(fields.at(1), 'BioPass#2026');
+    await tester.pump();
+    await tester.tap(find.text('创建并进入保险库'));
+    await tester.pumpAndSettle();
+
+    // First-time biometric opt-in dialog should appear cleanly in MainShell
+    expect(find.text('开启生物识别解锁？'), findsOneWidget);
+    await tester.tap(find.text('立即开启'));
+    await tester.pumpAndSettle();
+    expect(controller.biometricEnabled, isTrue);
+
+    // Tap manual lock button in AppBar — must stay locked (not auto-bounce unlock)
+    await tester.tap(find.byIcon(Icons.lock_outline_rounded));
+    await tester.pumpAndSettle();
+    expect(controller.isUnlocked, isFalse);
+    expect(find.text('指纹 / 面容解锁'), findsOneWidget);
+
+    // Tap biometric unlock button — should unlock vault
+    await tester.tap(find.text('指纹 / 面容解锁'));
+    await tester.pumpAndSettle();
+    expect(controller.isUnlocked, isTrue);
+    expect(find.text('Google 主力邮箱'), findsOneWidget);
   });
 }

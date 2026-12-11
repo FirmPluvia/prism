@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/constants/preset_icons.dart';
 import '../core/models/asset_category.dart';
 import '../core/models/vault_item.dart';
 
@@ -11,6 +12,7 @@ class AssetAvatar extends StatelessWidget {
 
   final AssetCategory category;
   final String? customIconBase64;
+  final String? presetIconKey;
   final double size;
   final double borderRadius;
 
@@ -20,12 +22,14 @@ class AssetAvatar extends StatelessWidget {
     this.size = 40,
     this.borderRadius = 12,
   })  : category = item.category,
-        customIconBase64 = item.customIconBase64;
+        customIconBase64 = item.customIconBase64,
+        presetIconKey = item.presetIconKey;
 
   const AssetAvatar.raw({
     super.key,
     required this.category,
     this.customIconBase64,
+    this.presetIconKey,
     this.size = 40,
     this.borderRadius = 12,
   });
@@ -74,6 +78,8 @@ class AssetAvatar extends StatelessWidget {
       );
     }
 
+    final preset = PresetIcons.byKey(presetIconKey);
+
     return Container(
       width: size,
       height: size,
@@ -82,7 +88,7 @@ class AssetAvatar extends StatelessWidget {
         borderRadius: BorderRadius.circular(borderRadius),
       ),
       child: Icon(
-        category.icon,
+        preset?.icon ?? category.icon,
         color: category.accentColor,
         size: size * 0.52,
       ),

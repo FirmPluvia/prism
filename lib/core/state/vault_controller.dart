@@ -12,6 +12,7 @@ import '../models/asset_link.dart';
 import '../models/vault_document.dart';
 import '../models/vault_item.dart';
 import '../models/webdav_config.dart';
+import '../services/device_security_service.dart';
 import '../storage/vault_storage.dart';
 import '../sync/sync_service.dart';
 import '../sync/vault_merger.dart';
@@ -26,24 +27,31 @@ class VaultController extends ChangeNotifier {
   final VaultStorage _storage;
   final VaultCrypto _crypto;
   final SyncService _syncService;
+  final DeviceSecurityService _securityService;
   final Uuid _uuid = const Uuid();
 
   VaultController({
     VaultStorage? storage,
     VaultCrypto? crypto,
     SyncService? syncService,
+    DeviceSecurityService? securityService,
   })  : _storage = storage ?? createVaultStorage(),
         _crypto = crypto ?? const VaultCrypto(),
         _syncService = syncService ??
             SyncService(
               crypto: crypto ?? const VaultCrypto(),
-            );
+            ),
+        _securityService = securityService ?? DeviceSecurityService.instance;
 
   bool _initialized = false;
   bool _hasLocalVault = false;
   bool _isUnlocked = false;
   bool _isBusy = false;
   bool _privacyMaskEnabled = true;
+  bool _biometricAvailable = false;
+  bool _biometricEnabled = false;
+  bool _suppressAutoBiometric = false;
+  bool _pendingBiometricPrompt = false;
 
   AppPreferences _prefs = const AppPreferences();
   VaultDocument? _document;
@@ -62,6 +70,14 @@ class VaultController extends ChangeNotifier {
   bool get isUnlocked => _isUnlocked;
   bool get isBusy => _isBusy;
   bool get privacyMaskEnabled => _privacyMaskEnabled;
+  bool get biometricAvailable => _biometricAvailable;
+  bool get biometricEnabled => _biometricEnabled;
+  bool get suppressAutoBiometric => _suppressAutoBiometric;
+  bool get pendingBiometricPrompt => _pendingBiometricPrompt;
+
+  void clearPendingBiometricPrompt() {
+    _pendingBiometricPrompt = false;
+  }
 
   AppPreferences get prefs => _prefs;
   ThemeMode get themeMode {
@@ -86,6 +102,12 @@ class VaultController extends ChangeNotifier {
     _prefs = await _storage.readAppPrefs();
     _hasLocalVault = await _storage.hasVault();
     _privacyMaskEnabled = _prefs.defaultPrivacyMask;
+    final availability = await _securityService.checkBiometricAvailability();
+    _biometricAvailable = availability.available;
+    _biometricEnabled = _biometricAvailable &&
+        _hasLocalVault &&
+        await _securityService.hasBiometricSecret();
+    await _securityService.setScreenProtection(_prefs.preventScreenshots);
     _initialized = true;
     notifyListeners();
   }
@@ -96,8 +118,12 @@ class VaultController extends ChangeNotifier {
   }
 
   Future<void> updatePreferences(AppPreferences next) async {
+    final screenChanged = next.preventScreenshots != _prefs.preventScreenshots;
     _prefs = next;
     await _storage.writeAppPrefs(next);
+    if (screenChanged) {
+      await _securityService.setScreenProtection(next.preventScreenshots);
+    }
     notifyListeners();
   }
 
@@ -114,7 +140,7 @@ class VaultController extends ChangeNotifier {
     if (_prefs.autoLockMinutes <= 0) return;
     final elapsed = DateTime.now().difference(paused);
     if (elapsed.inMinutes >= _prefs.autoLockMinutes) {
-      lock();
+      lock(manual: false);
     }
   }
 
@@ -139,6 +165,7 @@ class VaultController extends ChangeNotifier {
       await _storage.writeEncryptedVault(encrypted);
 
       final decrypted = await _crypto.decryptVault(encrypted, masterPassword);
+      _pendingBiometricPrompt = _biometricAvailable && !_biometricEnabled;
       await _establishSession(
         doc: doc,
         masterPassword: masterPassword,
@@ -194,6 +221,7 @@ class VaultController extends ChangeNotifier {
       useIsolate: _crypto.useIsolate,
     );
     _privacyMaskEnabled = _prefs.defaultPrivacyMask;
+    _suppressAutoBiometric = false;
     _isUnlocked = true;
 
     await _loadEncryptedWebDavConfig();
@@ -217,8 +245,70 @@ class VaultController extends ChangeNotifier {
     }
   }
 
-  void lock() {
+  Future<BiometricAuthResult> enableBiometricUnlock() async {
+    final pwd = _masterPassword;
+    if (!_isUnlocked || pwd == null || pwd.isEmpty) {
+      return const BiometricAuthResult(
+        ok: false,
+        message: '请先解锁保险库后再开启生物识别',
+      );
+    }
+    final res = await _securityService.enableBiometric(secret: pwd);
+    if (res.ok) {
+      _biometricEnabled = true;
+      notifyListeners();
+    }
+    return res;
+  }
+
+  Future<void> disableBiometricUnlock() async {
+    await _securityService.disableBiometric();
+    if (_biometricEnabled) {
+      _biometricEnabled = false;
+      notifyListeners();
+    }
+  }
+
+  Future<BiometricAuthResult> unlockWithBiometric() async {
+    if (!_biometricEnabled) {
+      return const BiometricAuthResult(
+        ok: false,
+        message: '尚未开启生物识别解锁',
+      );
+    }
+    final res = await _securityService.authenticateBiometric();
+    if (!res.ok) {
+      if (res.invalidated) {
+        _biometricEnabled = false;
+        notifyListeners();
+      }
+      return res;
+    }
+
+    final secret = res.secret;
+    if (secret == null || secret.isEmpty) {
+      return const BiometricAuthResult(
+        ok: false,
+        message: '未能读取生物识别解密凭据，请使用主密码',
+      );
+    }
+
+    try {
+      await unlock(secret);
+      return const BiometricAuthResult(ok: true);
+    } on VaultDecryptionException catch (e) {
+      await disableBiometricUnlock();
+      return BiometricAuthResult(
+        ok: false,
+        invalidated: true,
+        message: '${e.message} 已自动重置生物识别绑定',
+      );
+    }
+  }
+
+  void lock({bool manual = true}) {
     _isUnlocked = false;
+    _suppressAutoBiometric = manual;
     _document = null;
     _masterPassword = null;
     _configKey = null;
@@ -729,6 +819,9 @@ class VaultController extends ChangeNotifier {
       if (_webDavConfig.isConfigured) {
         await saveWebDavConfig(_webDavConfig);
       }
+      if (_biometricEnabled) {
+        await disableBiometricUnlock();
+      }
       notifyListeners();
     } finally {
       _setBusy(false);
@@ -744,6 +837,7 @@ class VaultController extends ChangeNotifier {
   }
 
   Future<void> wipeLocalVault() async {
+    await disableBiometricUnlock();
     await _storage.deleteVault();
     await _storage.writeEncryptedWebDavConfig(null);
     _hasLocalVault = false;

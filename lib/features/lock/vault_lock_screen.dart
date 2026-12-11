@@ -25,13 +25,49 @@ class _VaultLockScreenState extends State<VaultLockScreen> {
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
   bool _loadSampleData = true;
+  bool _autoBiometricAttempted = false;
+  bool _biometricBusy = false;
   String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    final ctrl = widget.controller;
+    if (ctrl.hasLocalVault &&
+        ctrl.biometricEnabled &&
+        ctrl.prefs.biometricAutoPrompt &&
+        !ctrl.suppressAutoBiometric) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_autoBiometricAttempted) {
+          _autoBiometricAttempted = true;
+          _unlockWithBiometric();
+        }
+      });
+    }
+  }
 
   @override
   void dispose() {
     _passwordCtrl.dispose();
     _confirmCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _unlockWithBiometric() async {
+    if (_biometricBusy || widget.controller.isBusy) return;
+    setState(() {
+      _biometricBusy = true;
+      _errorText = null;
+    });
+    try {
+      final res = await widget.controller.unlockWithBiometric();
+      if (!mounted) return;
+      if (!res.ok && !res.cancelled && res.message.isNotEmpty) {
+        setState(() => _errorText = res.message);
+      }
+    } finally {
+      if (mounted) setState(() => _biometricBusy = false);
+    }
   }
 
   Future<void> _submit() async {
@@ -451,6 +487,28 @@ class _VaultLockScreenState extends State<VaultLockScreen> {
                               : (isCreating ? '创建并进入保险库' : '解锁保险库'),
                         ),
                       ),
+                      if (!isCreating && widget.controller.biometricEnabled) ...[
+                        const SizedBox(height: 10),
+                        OutlinedButton.icon(
+                          onPressed: (_biometricBusy || widget.controller.isBusy)
+                              ? null
+                              : _unlockWithBiometric,
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                          ),
+                          icon: _biometricBusy
+                              ? const SizedBox(
+                                  width: 17,
+                                  height: 17,
+                                  child:
+                                      CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Icons.fingerprint_rounded, size: 22),
+                          label: Text(
+                            _biometricBusy ? '正在验证生物识别...' : '指纹 / 面容解锁',
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 14),
                       const Divider(),
                       const SizedBox(height: 8),

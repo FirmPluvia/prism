@@ -21,6 +21,57 @@ class _MainShellState extends State<MainShell> {
 
   static const _titles = ['资产库', '关联图谱', '安全工具', '设置'];
 
+  @override
+  void initState() {
+    super.initState();
+    if (widget.controller.pendingBiometricPrompt) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _maybeOfferBiometricSetup();
+      });
+    }
+  }
+
+  Future<void> _maybeOfferBiometricSetup() async {
+    final ctrl = widget.controller;
+    if (!ctrl.pendingBiometricPrompt) return;
+    ctrl.clearPendingBiometricPrompt();
+    if (!ctrl.biometricAvailable || ctrl.biometricEnabled) return;
+
+    final enable = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.fingerprint_rounded, size: 34),
+        title: const Text('开启生物识别解锁？'),
+        content: const Text(
+          '保险库已创建！是否立即绑定本机指纹或面容，下次打开时可一键快速解密（凭据受系统硬件密钥库保护）？',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('暂不开启'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('立即开启'),
+          ),
+        ],
+      ),
+    );
+
+    if (enable != true || !mounted) return;
+    final res = await ctrl.enableBiometricUnlock();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          res.ok
+              ? '已开启系统生物识别解锁'
+              : (res.message.isNotEmpty ? res.message : '未能开启生物识别'),
+        ),
+      ),
+    );
+  }
+
   void _openGraphFocused(String itemId) {
     setState(() {
       _graphFocusItemId = itemId;

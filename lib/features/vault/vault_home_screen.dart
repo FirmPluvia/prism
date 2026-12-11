@@ -5,10 +5,21 @@ import '../../core/models/asset_category.dart';
 import '../../core/models/vault_item.dart';
 import '../../core/state/vault_controller.dart';
 import '../../core/utils/card_utils.dart';
+import '../../core/utils/clipboard_helper.dart';
 import '../../core/utils/esim_utils.dart';
 import '../../widgets/asset_avatar.dart';
 import 'asset_detail_screen.dart';
 import 'asset_editor_screen.dart';
+
+enum VaultSortMode {
+  updatedDesc('最近更新'),
+  titleAsc('名称排序'),
+  linksDesc('关联最多'),
+  expiryAsc('到期优先');
+
+  final String label;
+  const VaultSortMode(this.label);
+}
 
 class VaultHomeScreen extends StatefulWidget {
   final VaultController controller;
@@ -29,11 +40,23 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
   AssetCategory? _selectedCategory;
   String? _selectedTag;
   bool _favoritesOnly = false;
+  VaultSortMode _sortMode = VaultSortMode.updatedDesc;
 
   @override
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  int _expiryScore(VaultItem item) {
+    if (item.category == AssetCategory.esim) {
+      return EsimUtils.daysRemaining(item.esimDetails.expiryDate) ?? 999999;
+    }
+    if (item.category == AssetCategory.bankCard) {
+      return CardUtils.daysUntilExpiry(item.bankCardDetails.expiryDate) ??
+          999999;
+    }
+    return 999999;
   }
 
   List<VaultItem> _filteredItems(List<VaultItem> all) {
@@ -55,8 +78,24 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
     }).toList();
 
     list.sort((a, b) {
-      if (a.isFavorite != b.isFavorite) return a.isFavorite ? -1 : 1;
-      return b.updatedAt.compareTo(a.updatedAt);
+      if (_sortMode != VaultSortMode.expiryAsc &&
+          a.isFavorite != b.isFavorite) {
+        return a.isFavorite ? -1 : 1;
+      }
+      switch (_sortMode) {
+        case VaultSortMode.updatedDesc:
+          return b.updatedAt.compareTo(a.updatedAt);
+        case VaultSortMode.titleAsc:
+          return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+        case VaultSortMode.linksDesc:
+          final cmp = widget.controller
+              .linkCountForItem(b.id)
+              .compareTo(widget.controller.linkCountForItem(a.id));
+          return cmp != 0 ? cmp : b.updatedAt.compareTo(a.updatedAt);
+        case VaultSortMode.expiryAsc:
+          final cmp = _expiryScore(a).compareTo(_expiryScore(b));
+          return cmp != 0 ? cmp : b.updatedAt.compareTo(a.updatedAt);
+      }
     });
     return list;
   }
@@ -112,7 +151,7 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 92),
         children: [
-          // Search bar + favorite toggle
+          // Search bar + sort + favorite toggle
           Row(
             children: [
               Expanded(
@@ -134,7 +173,40 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
+              PopupMenuButton<VaultSortMode>(
+                tooltip: '排序：${_sortMode.label}',
+                initialValue: _sortMode,
+                onSelected: (mode) => setState(() => _sortMode = mode),
+                icon: Icon(
+                  Icons.sort_rounded,
+                  color: _sortMode == VaultSortMode.updatedDesc
+                      ? null
+                      : scheme.primary,
+                ),
+                itemBuilder: (_) => VaultSortMode.values
+                    .map(
+                      (m) => PopupMenuItem(
+                        value: m,
+                        child: Row(
+                          children: [
+                            Icon(
+                              _sortMode == m
+                                  ? Icons.check_rounded
+                                  : Icons.circle_outlined,
+                              size: 17,
+                              color: _sortMode == m
+                                  ? scheme.primary
+                                  : Colors.transparent,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(m.label),
+                          ],
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
               IconButton.filledTonal(
                 tooltip: _favoritesOnly ? '显示全部' : '仅看收藏',
                 onPressed: () =>
@@ -211,33 +283,46 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
             ),
           ],
 
-          // Expiring alert banner
+          // Expiring alert banner (tappable to sort by expiry)
           if (expiringCount > 0 && _searchCtrl.text.isEmpty) ...[
             const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: PrismColors.amberAccent.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: PrismColors.amberAccent.withValues(alpha: 0.45),
+            InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => setState(() {
+                _selectedCategory = null;
+                _sortMode = VaultSortMode.expiryAsc;
+              }),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: PrismColors.amberAccent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: PrismColors.amberAccent.withValues(alpha: 0.45),
+                  ),
                 ),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.notifications_active_outlined,
-                    color: PrismColors.amberAccent,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      '有 $expiringCount 项 eSIM 保号或银行卡即将/已经到期，请注意及时处理。',
-                      style: const TextStyle(fontSize: 13),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.notifications_active_outlined,
+                      color: PrismColors.amberAccent,
+                      size: 20,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '有 $expiringCount 项 eSIM 保号或银行卡即将/已经到期，点击按到期优先排序。',
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: PrismColors.amberAccent,
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -349,9 +434,54 @@ class _AssetGridCard extends StatelessWidget {
       statusColor = PrismColors.emeraldAccent;
     }
 
+    ({String label, String value, bool sensitive})? quickCopy;
+    switch (item.category) {
+      case AssetCategory.account:
+        final p = item.accountDetails.password;
+        if (p.isNotEmpty) {
+          quickCopy = (label: '密码', value: p, sensitive: true);
+        } else if (item.accountDetails.username.isNotEmpty) {
+          quickCopy = (
+            label: '用户名',
+            value: item.accountDetails.username,
+            sensitive: false,
+          );
+        }
+      case AssetCategory.bankCard:
+        final digits = CardUtils.digitsOnly(item.bankCardDetails.cardNumber);
+        if (digits.isNotEmpty) {
+          quickCopy = (label: '卡号', value: digits, sensitive: true);
+        }
+      case AssetCategory.esim:
+        final phone = item.esimDetails.phoneNumber;
+        if (phone.isNotEmpty) {
+          quickCopy = (label: '号码', value: phone, sensitive: false);
+        } else if (item.esimDetails.lpaString.isNotEmpty) {
+          quickCopy = (
+            label: 'LPA',
+            value: item.esimDetails.lpaString,
+            sensitive: true,
+          );
+        }
+      case AssetCategory.appIdentity:
+        final app = item.appIdentityDetails;
+        if (app.password.isNotEmpty) {
+          quickCopy = (label: '密码', value: app.password, sensitive: true);
+        } else if (app.accountId.isNotEmpty) {
+          quickCopy = (label: '账号', value: app.accountId, sensitive: false);
+        }
+      case AssetCategory.custom:
+        final c = item.customDetails;
+        if (c.secret.isNotEmpty) {
+          quickCopy = (label: '密钥', value: c.secret, sensitive: true);
+        } else if (c.identifier.isNotEmpty) {
+          quickCopy = (label: '标识', value: c.identifier, sensitive: false);
+        }
+    }
+
     return Card(
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(14),
@@ -405,6 +535,23 @@ class _AssetGridCard extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (quickCopy != null)
+                    IconButton(
+                      tooltip: '复制${quickCopy.label}',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => ClipboardHelper.copyText(
+                        context,
+                        label: quickCopy!.label,
+                        value: quickCopy.value,
+                        isSensitive: quickCopy.sensitive,
+                        autoClear: controller.prefs.autoClearClipboard,
+                      ),
+                      icon: Icon(
+                        Icons.copy_rounded,
+                        size: 18,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
                 ],
               ),
               const SizedBox(height: 10),
