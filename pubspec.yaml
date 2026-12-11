@@ -19,6 +19,7 @@ dependencies:
   uuid: ^4.7.0
   intl: ^0.20.3
   qr: ^3.0.3
+  archive: ^4.7.1
 
 dev_dependencies:
   flutter_test:

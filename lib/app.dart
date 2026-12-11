@@ -4,6 +4,7 @@ import 'package:prism_ui/prism_ui.dart' as pui;
 
 import 'core/constants/app_theme.dart';
 import 'core/constants/prism_ui_support.dart';
+import 'core/services/device_security_service.dart';
 import 'core/state/vault_controller.dart';
 import 'core/utils/clipboard_helper.dart';
 import 'features/lock/vault_lock_screen.dart';
@@ -86,12 +87,20 @@ class _PrismAppState extends State<PrismApp> with WidgetsBindingObserver {
             PrismUiLocalizations.delegate,
           ],
           builder: (context, child) {
-            final isDark = Theme.of(context).brightness == Brightness.dark;
+            final theme = Theme.of(context);
+            final isDark = theme.brightness == Brightness.dark;
             final mq = MediaQuery.of(context);
             final baseScale = mq.textScaler.scale(1.0);
             final effectiveScale =
                 (baseScale * prefs.textScaleFactor).clamp(0.80, 1.50).toDouble();
             final glassEnabled = glassQuality != null;
+
+            DeviceSecurityService.instance.setPrivacyShieldConfig(
+              enabled: true,
+              isDark: isDark,
+              backgroundArgb: theme.scaffoldBackgroundColor.toARGB32(),
+              primaryArgb: theme.colorScheme.primary.toARGB32(),
+            );
 
             return MediaQuery(
               data: mq.copyWith(

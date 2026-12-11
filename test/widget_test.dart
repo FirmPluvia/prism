@@ -12,6 +12,7 @@ import 'package:prism_ui/prism_ui.dart' as pui;
 class _InMemoryVaultStorage implements VaultStorage {
   String? _vault;
   AppPreferences _prefs = const AppPreferences();
+  final Map<String, String> _attachments = <String, String>{};
 
   @override
   Future<void> createLocalSnapshot(String payload) async {}
@@ -19,7 +20,29 @@ class _InMemoryVaultStorage implements VaultStorage {
   @override
   Future<void> deleteVault() async {
     _vault = null;
+    _attachments.clear();
   }
+
+  @override
+  Future<String?> readEncryptedAttachment(String attachmentId) async =>
+      _attachments[attachmentId];
+
+  @override
+  Future<void> writeEncryptedAttachment(
+    String attachmentId,
+    String payload,
+  ) async {
+    _attachments[attachmentId] = payload;
+  }
+
+  @override
+  Future<void> deleteEncryptedAttachment(String attachmentId) async {
+    _attachments.remove(attachmentId);
+  }
+
+  @override
+  Future<List<String>> listAttachmentIds() async =>
+      _attachments.keys.toList();
 
   @override
   Future<String> getOrCreateDeviceId() async => 'test-device-1';
@@ -155,7 +178,7 @@ void main() {
     // Open Security secondary page
     await tester.tap(find.text('安全与隐私策略'));
     await tester.pumpAndSettle();
-    expect(find.text('防截屏与多任务预览保护'), findsOneWidget);
+    expect(find.text('禁止系统截屏 (FLAG_SECURE)'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
 
@@ -204,6 +227,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('开发密钥'), findsWidgets);
+    expect(find.text('证件'), findsWidgets);
+    expect(find.text('证书'), findsWidgets);
     expect(find.text('选择应用图标'), findsNothing);
     expect(find.byIcon(Icons.apps_rounded), findsWidgets);
     // Quick-pick suffix icons for existing email and phone are available

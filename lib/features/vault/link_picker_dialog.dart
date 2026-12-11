@@ -67,141 +67,345 @@ class _LinkPickerDialogState extends State<_LinkPickerDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final query = _searchCtrl.text.trim().toLowerCase();
     final candidates = widget.controller.activeItems
         .where((item) => item.id != widget.sourceItemId)
         .where((item) => query.isEmpty || item.searchCorpus.contains(query))
         .toList();
 
-    return AlertDialog(
-      title: Text(
-        widget.sourceTitle.isEmpty
-            ? '建立资产关联'
-            : '为「${widget.sourceTitle}」添加关联',
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+      shape: RoundedSuperellipseBorder(
+        borderRadius: BorderRadius.circular(26),
+        side: BorderSide(color: scheme.outline.withValues(alpha: 0.7)),
       ),
-      content: SizedBox(
-        width: 440,
-        child: SingleChildScrollView(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460, maxHeight: 680),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                '1. 选择关联类型',
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: LinkRelationType.values.map((rel) {
-                  return ChoiceChip(
-                    label: Text(rel.forwardLabel),
-                    selected: _relation == rel,
-                    onSelected: (_) => setState(() => _relation = rel),
-                  );
-                }).toList(),
-              ),
-              if (_relation == LinkRelationType.custom) ...[
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _customLabelCtrl,
-                  decoration: const InputDecoration(
-                    labelText: '自定义关系名称',
-                    hintText: '例如：实名认证证件、家庭组主号',
+              // Header
+              Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(
+                      Icons.add_link_rounded,
+                      color: scheme.primary,
+                      size: 20,
+                    ),
                   ),
-                ),
-              ],
-              const SizedBox(height: 14),
-              const Text(
-                '2. 选择目标资产',
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _searchCtrl,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  hintText: '搜索资产名称、卡号尾号、手机号...',
-                  prefixIcon: Icon(Icons.search_rounded),
-                ),
-              ),
-              const SizedBox(height: 8),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 200),
-                child: candidates.isEmpty
-                    ? const Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Center(child: Text('没有可关联的其他资产')),
-                      )
-                    : ListView.builder(
-                        shrinkWrap: true,
-                        itemCount: candidates.length,
-                        itemBuilder: (_, idx) {
-                          final item = candidates[idx];
-                          final selected = _selectedTarget?.id == item.id;
-                          return ListTile(
-                            dense: true,
-                            selected: selected,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            leading: AssetAvatar(
-                              item: item,
-                              size: 34,
-                              borderRadius: 10,
-                            ),
-                            title: Text(
-                              item.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: item.displaySubtitle.isEmpty
-                                ? null
-                                : Text(
-                                    item.displaySubtitle,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                            trailing: selected
-                                ? const Icon(Icons.check_circle_rounded)
-                                : null,
-                            onTap: () => setState(() => _selectedTarget = item),
-                          );
-                        },
-                      ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.sourceTitle.isEmpty
+                              ? '建立资产关联'
+                              : '为「${widget.sourceTitle}」添加关联',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          '选择关系类型与目标资产',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: '关闭',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
-              TextField(
-                controller: _noteCtrl,
-                decoration: const InputDecoration(
-                  labelText: '关联说明（可选）',
-                  hintText: '例如：用于接收注册验证码 / 每月自动扣费',
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '1. 关联类型',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12.5,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: LinkRelationType.values.map((rel) {
+                          final selected = _relation == rel;
+                          return ChoiceChip(
+                            showCheckmark: false,
+                            visualDensity: VisualDensity.compact,
+                            label: Text(
+                              rel.forwardLabel,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight:
+                                    selected ? FontWeight.w700 : FontWeight.w500,
+                              ),
+                            ),
+                            selected: selected,
+                            onSelected: (_) => setState(() => _relation = rel),
+                          );
+                        }).toList(),
+                      ),
+                      if (_relation == LinkRelationType.custom) ...[
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: _customLabelCtrl,
+                          decoration: const InputDecoration(
+                            labelText: '自定义关系名称',
+                            hintText: '例如：实名认证证件、家庭组主号',
+                            isDense: true,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 14),
+                      Text(
+                        '2. 选择目标资产',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12.5,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _searchCtrl,
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          hintText: '搜索资产名称、卡号、手机号、证件号...',
+                          isDense: true,
+                          prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                          suffixIcon: _searchCtrl.text.isNotEmpty
+                              ? IconButton(
+                                  onPressed: () {
+                                    _searchCtrl.clear();
+                                    setState(() {});
+                                  },
+                                  icon: const Icon(Icons.close_rounded, size: 18),
+                                )
+                              : null,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 220),
+                        child: candidates.isEmpty
+                            ? Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(20),
+                                decoration: BoxDecoration(
+                                  color: scheme.surfaceContainerHighest
+                                      .withValues(alpha: 0.35),
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Text(
+                                  '没有可关联的其他资产',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              )
+                            : ListView.separated(
+                                shrinkWrap: true,
+                                itemCount: candidates.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(height: 6),
+                                itemBuilder: (_, idx) {
+                                  final item = candidates[idx];
+                                  final selected =
+                                      _selectedTarget?.id == item.id;
+                                  final accent = item.category.accentColor;
+                                  return InkWell(
+                                    borderRadius: BorderRadius.circular(14),
+                                    onTap: () =>
+                                        setState(() => _selectedTarget = item),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 8,
+                                      ),
+                                      decoration: ShapeDecoration(
+                                        color: selected
+                                            ? scheme.primary
+                                                .withValues(alpha: 0.08)
+                                            : scheme.surface,
+                                        shape: RoundedSuperellipseBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                          side: BorderSide(
+                                            color: selected
+                                                ? scheme.primary
+                                                : scheme.outline
+                                                    .withValues(alpha: 0.8),
+                                            width: selected ? 1.4 : 1,
+                                          ),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          AssetAvatar(
+                                            item: item,
+                                            size: 36,
+                                            borderRadius: 10,
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Row(
+                                                  children: [
+                                                    Expanded(
+                                                      child: Text(
+                                                        item.title,
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: TextStyle(
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                          fontSize: 13.5,
+                                                          color: selected
+                                                              ? scheme.primary
+                                                              : scheme
+                                                                  .onSurface,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 6),
+                                                    Container(
+                                                      padding: const EdgeInsets
+                                                          .symmetric(
+                                                        horizontal: 6,
+                                                        vertical: 1.5,
+                                                      ),
+                                                      decoration: BoxDecoration(
+                                                        color: accent.withValues(
+                                                            alpha: 0.12),
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(999),
+                                                      ),
+                                                      child: Text(
+                                                        item.category
+                                                            .shortLabel,
+                                                        style: TextStyle(
+                                                          fontSize: 10,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                          color: accent,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                                if (item.displaySubtitle
+                                                    .isNotEmpty) ...[
+                                                  const SizedBox(height: 2),
+                                                  Text(
+                                                    item.displaySubtitle,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 11.5,
+                                                      color: scheme
+                                                          .onSurfaceVariant,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Icon(
+                                            selected
+                                                ? Icons.check_circle_rounded
+                                                : Icons.radio_button_unchecked,
+                                            size: 20,
+                                            color: selected
+                                                ? scheme.primary
+                                                : scheme.outline,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _noteCtrl,
+                        decoration: const InputDecoration(
+                          labelText: '关联说明（可选）',
+                          hintText: '例如：用于接收注册验证码 / 每月自动扣费',
+                          isDense: true,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('取消'),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    onPressed: _selectedTarget == null
+                        ? null
+                        : () => Navigator.of(context).pop(
+                              LinkPickerResult(
+                                targetItem: _selectedTarget!,
+                                relationType: _relation,
+                                customLabel: _customLabelCtrl.text.trim(),
+                                note: _noteCtrl.text.trim(),
+                              ),
+                            ),
+                    icon: const Icon(Icons.check_rounded, size: 18),
+                    label: const Text('确认关联'),
+                  ),
+                ],
               ),
             ],
           ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('取消'),
-        ),
-        FilledButton(
-          onPressed: _selectedTarget == null
-              ? null
-              : () => Navigator.of(context).pop(
-                    LinkPickerResult(
-                      targetItem: _selectedTarget!,
-                      relationType: _relation,
-                      customLabel: _customLabelCtrl.text.trim(),
-                      note: _noteCtrl.text.trim(),
-                    ),
-                  ),
-          child: const Text('确认关联'),
-        ),
-      ],
     );
   }
 }

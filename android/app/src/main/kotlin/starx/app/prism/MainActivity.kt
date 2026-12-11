@@ -6,8 +6,11 @@ import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Rect
+import android.graphics.Typeface
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -16,11 +19,20 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -56,13 +68,164 @@ class MainActivity : FlutterFragmentActivity() {
 
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var privacyShieldView: FrameLayout? = null
+    private var privacyShieldCard: GradientDrawable? = null
+    private var privacyShieldIcon: ImageView? = null
+    private var privacyShieldTitle: TextView? = null
+    private var privacyShieldSubtitle: TextView? = null
+    private var shieldEnabled = true
+    private var shieldIsDark = false
+    private var shieldBgColor = Color.parseColor("#F3F5F9")
+    private var shieldPrimaryColor = Color.parseColor("#2563EB")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val prefs = getSharedPreferences(PREFS_SECURITY, Context.MODE_PRIVATE)
-        val preventScreenshots = prefs.getBoolean(KEY_PREVENT_SCREENSHOTS, true)
+        val preventScreenshots = prefs.getBoolean(KEY_PREVENT_SCREENSHOTS, false)
         applyScreenProtection(preventScreenshots)
+        setupPrivacyShieldOverlay()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus && shieldEnabled) {
+            showNativePrivacyShield()
+        } else if (hasFocus) {
+            hideNativePrivacyShield()
+        }
+    }
+
+    override fun onPause() {
+        if (shieldEnabled) {
+            showNativePrivacyShield()
+        }
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        hideNativePrivacyShield()
+    }
+
+    private fun dp(value: Float): Int =
+        TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            value,
+            resources.displayMetrics,
+        ).toInt()
+
+    private fun setupPrivacyShieldOverlay() {
+        val root = findViewById<ViewGroup>(android.R.id.content) ?: return
+        val overlay = FrameLayout(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            )
+            visibility = View.GONE
+            isClickable = false
+            isFocusable = false
+        }
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER,
+            )
+        }
+
+        val badgeSize = dp(84f)
+        val badgeBg = GradientDrawable().apply {
+            cornerRadius = dp(26f).toFloat()
+        }
+        val iconView = ImageView(this).apply {
+            setImageResource(android.R.drawable.ic_lock_lock)
+            layoutParams = FrameLayout.LayoutParams(dp(36f), dp(36f), Gravity.CENTER)
+        }
+        val badgeFrame = FrameLayout(this).apply {
+            background = badgeBg
+            layoutParams = LinearLayout.LayoutParams(badgeSize, badgeSize).apply {
+                bottomMargin = dp(18f)
+            }
+            addView(iconView)
+        }
+
+        val titleView = TextView(this).apply {
+            text = "棱镜 · Prism"
+            textSize = 20f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                bottomMargin = dp(6f)
+            }
+        }
+
+        val subtitleView = TextView(this).apply {
+            text = "隐私保护已开启，后台预览已隐藏"
+            textSize = 13f
+            gravity = Gravity.CENTER
+        }
+
+        container.addView(badgeFrame)
+        container.addView(titleView)
+        container.addView(subtitleView)
+        overlay.addView(container)
+        root.addView(overlay)
+
+        privacyShieldView = overlay
+        privacyShieldCard = badgeBg
+        privacyShieldIcon = iconView
+        privacyShieldTitle = titleView
+        privacyShieldSubtitle = subtitleView
+        applyPrivacyShieldTheme()
+    }
+
+    private fun applyPrivacyShieldTheme() {
+        val overlay = privacyShieldView ?: return
+        overlay.setBackgroundColor(shieldBgColor)
+
+        val alphaBg = Color.argb(
+            32,
+            Color.red(shieldPrimaryColor),
+            Color.green(shieldPrimaryColor),
+            Color.blue(shieldPrimaryColor),
+        )
+        val alphaStroke = Color.argb(
+            72,
+            Color.red(shieldPrimaryColor),
+            Color.green(shieldPrimaryColor),
+            Color.blue(shieldPrimaryColor),
+        )
+        privacyShieldCard?.apply {
+            setColor(alphaBg)
+            setStroke(dp(1.2f), alphaStroke)
+        }
+        privacyShieldIcon?.setColorFilter(shieldPrimaryColor)
+        privacyShieldTitle?.setTextColor(
+            if (shieldIsDark) Color.parseColor("#F1F5F9") else Color.parseColor("#0F172A"),
+        )
+        privacyShieldSubtitle?.setTextColor(
+            if (shieldIsDark) Color.parseColor("#94A3B8") else Color.parseColor("#64748B"),
+        )
+    }
+
+    private fun showNativePrivacyShield() {
+        applyPrivacyShieldTheme()
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !shieldIsDark
+            isAppearanceLightNavigationBars = !shieldIsDark
+        }
+        privacyShieldView?.visibility = View.VISIBLE
+    }
+
+    private fun hideNativePrivacyShield() {
+        privacyShieldView?.visibility = View.GONE
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -98,12 +261,27 @@ class MainActivity : FlutterFragmentActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "setScreenProtection" -> {
-                        val enabled = call.argument<Boolean>("enabled") ?: true
+                        val enabled = call.argument<Boolean>("enabled") ?: false
                         getSharedPreferences(PREFS_SECURITY, Context.MODE_PRIVATE)
                             .edit()
                             .putBoolean(KEY_PREVENT_SCREENSHOTS, enabled)
                             .apply()
                         applyScreenProtection(enabled)
+                        result.success(true)
+                    }
+
+                    "setPrivacyShieldConfig" -> {
+                        shieldEnabled = call.argument<Boolean>("enabled") ?: true
+                        shieldIsDark = call.argument<Boolean>("isDark") ?: false
+                        val bgLong = call.argument<Number>("backgroundArgb")?.toLong()
+                        val primaryLong = call.argument<Number>("primaryArgb")?.toLong()
+                        if (bgLong != null) {
+                            shieldBgColor = bgLong.toInt()
+                        }
+                        if (primaryLong != null) {
+                            shieldPrimaryColor = primaryLong.toInt()
+                        }
+                        applyPrivacyShieldTheme()
                         result.success(true)
                     }
 

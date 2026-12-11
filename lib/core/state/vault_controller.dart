@@ -1,5 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:prism_ui/prism_ui.dart' as pui show LiquidGlassQuality;
 import 'package:uuid/uuid.dart';
@@ -57,6 +60,7 @@ class VaultController extends ChangeNotifier {
   List<int>? _configSalt;
   int _configIterations = VaultCrypto.defaultIterations;
   DateTime? _pausedAt;
+  final Map<String, Uint8List> _attachmentCache = <String, Uint8List>{};
 
   bool get initialized => _initialized;
   bool get hasLocalVault => _hasLocalVault;
@@ -283,6 +287,7 @@ class VaultController extends ChangeNotifier {
     _masterPassword = null;
     _configSalt = null;
     _pausedAt = null;
+    _attachmentCache.clear();
     notifyListeners();
   }
 
@@ -687,6 +692,168 @@ class VaultController extends ChangeNotifier {
     }
   }
 
+  Future<AssetAttachment> saveAttachment(
+    Uint8List bytes, {
+    required String fileName,
+    String mimeType = 'image/jpeg',
+  }) async {
+    final password = _masterPassword;
+    if (password == null) {
+      throw StateError('Vault must be unlocked');
+    }
+    final id = newId();
+    final encrypted = await _crypto.encryptAttachmentBytes(bytes, password);
+    await _storage.writeEncryptedAttachment(id, encrypted);
+    if (_attachmentCache.length > 40) {
+      _attachmentCache.clear();
+    }
+    _attachmentCache[id] = bytes;
+    return AssetAttachment(
+      id: id,
+      fileName: fileName,
+      mimeType: mimeType,
+      sizeBytes: bytes.length,
+      createdAt: DateTime.now().toUtc(),
+    );
+  }
+
+  Future<Uint8List?> loadAttachmentBytes(String attachmentId) async {
+    final cached = _attachmentCache[attachmentId];
+    if (cached != null) return cached;
+    final password = _masterPassword;
+    if (password == null) return null;
+    final payload = await _storage.readEncryptedAttachment(attachmentId);
+    if (payload == null) return null;
+    final plain = await _crypto.decryptAttachmentBytes(payload, password);
+    if (_attachmentCache.length > 40) {
+      _attachmentCache.clear();
+    }
+    _attachmentCache[attachmentId] = plain;
+    return plain;
+  }
+
+  Future<void> deleteAttachmentFile(String attachmentId) async {
+    _attachmentCache.remove(attachmentId);
+    await _storage.deleteEncryptedAttachment(attachmentId);
+  }
+
+  Future<int> get storedAttachmentCount async {
+    final ids = await _storage.listAttachmentIds();
+    return ids.length;
+  }
+
+  Future<Uint8List> exportBackupZip({
+    bool includeVault = true,
+    bool includeAttachments = true,
+  }) async {
+    final archive = Archive();
+    var exportedAttachments = 0;
+
+    if (includeVault) {
+      final vaultPayload = await exportEncryptedPayload();
+      final vaultBytes = utf8.encode(vaultPayload);
+      archive.addFile(ArchiveFile('vault.prism', vaultBytes.length, vaultBytes));
+    }
+
+    if (includeAttachments) {
+      final referencedIds = <String>{
+        for (final item in activeItems)
+          for (final att in item.attachments) att.id,
+      };
+      final allIds = await _storage.listAttachmentIds();
+      final targetIds = referencedIds.isNotEmpty
+          ? referencedIds.where((id) => allIds.contains(id)).toList()
+          : allIds;
+      for (final id in targetIds) {
+        final payload = await _storage.readEncryptedAttachment(id);
+        if (payload == null) continue;
+        final bytes = utf8.encode(payload);
+        archive.addFile(
+          ArchiveFile('attachments/$id.prismimg', bytes.length, bytes),
+        );
+        exportedAttachments++;
+      }
+    }
+
+    final manifest = utf8.encode(
+      jsonEncode(<String, dynamic>{
+        'format': 'prism-backup-zip-v1',
+        'includesVault': includeVault,
+        'includesAttachments': includeAttachments,
+        'itemCount': includeVault ? activeItems.length : 0,
+        'attachmentCount': exportedAttachments,
+        'exportedAt': DateTime.now().toUtc().toIso8601String(),
+      }),
+    );
+    archive.addFile(ArchiveFile('manifest.json', manifest.length, manifest));
+
+    final encoded = ZipEncoder().encode(archive);
+    return Uint8List.fromList(encoded);
+  }
+
+  Future<String> importBackupZip(
+    Uint8List zipBytes,
+    String importPassword, {
+    bool mergeWithCurrent = true,
+    bool importVault = true,
+    bool importAttachments = true,
+  }) async {
+    final Archive archive;
+    try {
+      archive = ZipDecoder().decodeBytes(zipBytes);
+    } catch (_) {
+      throw const VaultDecryptionException('ZIP 压缩包格式无效或已损坏。');
+    }
+
+    ArchiveFile? vaultFile;
+    final attachmentFiles = <ArchiveFile>[];
+    for (final file in archive.files) {
+      if (!file.isFile) continue;
+      if (file.name == 'vault.prism') {
+        vaultFile = file;
+      } else if (file.name.startsWith('attachments/') &&
+          file.name.endsWith('.prismimg')) {
+        attachmentFiles.add(file);
+      }
+    }
+
+    final parts = <String>[];
+    if (importVault && vaultFile != null) {
+      final raw = utf8.decode(vaultFile.content as List<int>);
+      final msg = await importEncryptedPayload(
+        raw,
+        importPassword,
+        mergeWithCurrent: mergeWithCurrent,
+      );
+      parts.add(msg);
+    }
+
+    if (importAttachments && attachmentFiles.isNotEmpty) {
+      final targetPassword = _masterPassword ?? importPassword;
+      var count = 0;
+      for (final file in attachmentFiles) {
+        final name = file.name.split('/').last;
+        final id = name.substring(0, name.length - '.prismimg'.length);
+        final payload = utf8.decode(file.content as List<int>);
+        final plain =
+            await _crypto.decryptAttachmentBytes(payload, importPassword);
+        final reEncrypted = targetPassword == importPassword
+            ? payload
+            : await _crypto.encryptAttachmentBytes(plain, targetPassword);
+        await _storage.writeEncryptedAttachment(id, reEncrypted);
+        _attachmentCache[id] = plain;
+        count++;
+      }
+      parts.add('导入 $count 张加密图片');
+    }
+
+    if (parts.isEmpty) {
+      throw const VaultDecryptionException('ZIP 包中未找到可导入的资产或加密图片数据。');
+    }
+    notifyListeners();
+    return parts.join('；');
+  }
+
   Future<void> changeMasterPassword(
     String currentPassword,
     String newPassword,
@@ -712,6 +879,17 @@ class VaultController extends ChangeNotifier {
       );
       await _storage.writeEncryptedVault(encrypted);
       final decrypted = await _crypto.decryptVault(encrypted, newPassword);
+
+      final attachmentIds = await _storage.listAttachmentIds();
+      for (final id in attachmentIds) {
+        final payload = await _storage.readEncryptedAttachment(id);
+        if (payload == null) continue;
+        final plain =
+            await _crypto.decryptAttachmentBytes(payload, currentPassword);
+        final reEncrypted =
+            await _crypto.encryptAttachmentBytes(plain, newPassword);
+        await _storage.writeEncryptedAttachment(id, reEncrypted);
+      }
 
       _masterPassword = newPassword;
       _configSalt = decrypted.salt;

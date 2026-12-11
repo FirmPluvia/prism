@@ -98,7 +98,7 @@ class AppPreferences {
     this.autoClearClipboard = true,
     this.defaultPrivacyMask = true,
     this.biometricAutoPrompt = true,
-    this.preventScreenshots = true,
+    this.preventScreenshots = false,
     this.pureBlack = false,
     this.primaryColorValue = 0xFF2563EB,
     this.colorStyle = ColorStylePreference.vivid,
@@ -167,7 +167,7 @@ class AppPreferences {
       autoClearClipboard: json['autoClearClipboard'] as bool? ?? true,
       defaultPrivacyMask: json['defaultPrivacyMask'] as bool? ?? true,
       biometricAutoPrompt: json['biometricAutoPrompt'] as bool? ?? true,
-      preventScreenshots: json['preventScreenshots'] as bool? ?? true,
+      preventScreenshots: json['preventScreenshots'] as bool? ?? false,
       pureBlack: json['pureBlack'] as bool? ?? false,
       primaryColorValue:
           (json['primaryColorValue'] as num?)?.toInt() ?? 0xFF2563EB,
@@ -194,6 +194,11 @@ abstract class VaultStorage {
   Future<void> writeEncryptedVault(String payload);
   Future<void> createLocalSnapshot(String payload);
   Future<void> deleteVault();
+
+  Future<String?> readEncryptedAttachment(String attachmentId);
+  Future<void> writeEncryptedAttachment(String attachmentId, String payload);
+  Future<void> deleteEncryptedAttachment(String attachmentId);
+  Future<List<String>> listAttachmentIds();
 
   Future<AppPreferences> readAppPrefs();
   Future<void> writeAppPrefs(AppPreferences prefs);

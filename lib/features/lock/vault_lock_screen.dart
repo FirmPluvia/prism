@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -112,14 +113,19 @@ class _VaultLockScreenState extends State<VaultLockScreen> {
 
   Future<void> _importBackupFile() async {
     final picked = await FilePicker.pickFile(
-      dialogTitle: '选择棱镜 (.prism) 备份文件',
+      dialogTitle: '选择棱镜备份 (.zip / .prism)',
       type: FileType.any,
     );
     if (picked == null || !mounted) return;
     final bytes = await picked.readAsBytes();
-    final content = utf8.decode(bytes);
+    final isZip = picked.name.toLowerCase().endsWith('.zip') ||
+        (bytes.length >= 2 && bytes[0] == 0x50 && bytes[1] == 0x4B);
     if (!mounted) return;
-    await _promptPasswordAndImport(content);
+    if (isZip) {
+      await _promptPasswordAndImport(zipBytes: bytes);
+    } else {
+      await _promptPasswordAndImport(payload: utf8.decode(bytes));
+    }
   }
 
   Future<void> _pasteBackupPayload() async {
@@ -149,10 +155,13 @@ class _VaultLockScreenState extends State<VaultLockScreen> {
     );
     textCtrl.dispose();
     if (confirmed == null || confirmed.isEmpty || !mounted) return;
-    await _promptPasswordAndImport(confirmed);
+    await _promptPasswordAndImport(payload: confirmed);
   }
 
-  Future<void> _promptPasswordAndImport(String payload) async {
+  Future<void> _promptPasswordAndImport({
+    String? payload,
+    Uint8List? zipBytes,
+  }) async {
     final pwdCtrl = TextEditingController();
     final pwd = await showDialog<String>(
       context: context,
@@ -183,11 +192,17 @@ class _VaultLockScreenState extends State<VaultLockScreen> {
     if (pwd == null || pwd.isEmpty || !mounted) return;
 
     try {
-      final msg = await widget.controller.importEncryptedPayload(
-        payload,
-        pwd,
-        mergeWithCurrent: false,
-      );
+      final msg = zipBytes != null
+          ? await widget.controller.importBackupZip(
+              zipBytes,
+              pwd,
+              mergeWithCurrent: false,
+            )
+          : await widget.controller.importEncryptedPayload(
+              payload!,
+              pwd,
+              mergeWithCurrent: false,
+            );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(msg)),

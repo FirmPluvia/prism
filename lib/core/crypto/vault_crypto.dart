@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
 
@@ -226,6 +227,90 @@ class VaultCrypto {
         salt: salt,
         iterations: iter,
       );
+    });
+  }
+
+  static const String _attachmentAad = 'prism-attachment-v1';
+
+  Future<String> encryptAttachmentBytes(
+    Uint8List plainBytes,
+    String masterPassword,
+  ) async {
+    return _run(() async {
+      final salt = randomBytes(32);
+      final nonce = randomBytes(12);
+      final secretKey = await deriveKey(
+        masterPassword: masterPassword,
+        salt: salt,
+        iterations: iterations,
+        useIsolate: false,
+      );
+      final aesGcm = AesGcm.with256bits();
+      final secretBox = await aesGcm.encrypt(
+        plainBytes,
+        secretKey: secretKey,
+        nonce: nonce,
+        aad: utf8.encode(_attachmentAad),
+      );
+      return jsonEncode(<String, dynamic>{
+        'v': 1,
+        'kdf': 'pbkdf2-sha256',
+        'iter': iterations,
+        'salt': base64Encode(salt),
+        'nonce': base64Encode(secretBox.nonce),
+        'cipher': base64Encode(secretBox.cipherText),
+        'mac': base64Encode(secretBox.mac.bytes),
+      });
+    });
+  }
+
+  Future<Uint8List> decryptAttachmentBytes(
+    String payload,
+    String masterPassword,
+  ) async {
+    return _run(() async {
+      final Map<String, dynamic> decoded;
+      try {
+        decoded = jsonDecode(payload) as Map<String, dynamic>;
+      } catch (_) {
+        throw const VaultDecryptionException('图片密文格式无效。');
+      }
+      final iter = (decoded['iter'] as num?)?.toInt() ?? defaultIterations;
+      final saltB64 = decoded['salt'] as String?;
+      final nonceB64 = decoded['nonce'] as String?;
+      final cipherB64 = decoded['cipher'] as String?;
+      final macB64 = decoded['mac'] as String?;
+      if (saltB64 == null ||
+          nonceB64 == null ||
+          cipherB64 == null ||
+          macB64 == null) {
+        throw const VaultDecryptionException('图片加密数据不完整。');
+      }
+      final salt = base64Decode(saltB64);
+      final secretKey = await deriveKey(
+        masterPassword: masterPassword,
+        salt: salt,
+        iterations: iter,
+        useIsolate: false,
+      );
+      final aesGcm = AesGcm.with256bits();
+      final secretBox = SecretBox(
+        base64Decode(cipherB64),
+        nonce: base64Decode(nonceB64),
+        mac: Mac(base64Decode(macB64)),
+      );
+      try {
+        final plain = await aesGcm.decrypt(
+          secretBox,
+          secretKey: secretKey,
+          aad: utf8.encode(_attachmentAad),
+        );
+        return Uint8List.fromList(plain);
+      } on SecretBoxAuthenticationError {
+        throw const VaultDecryptionException('主密码错误，无法解密图片附件。');
+      } catch (_) {
+        throw const VaultDecryptionException('图片附件解密失败。');
+      }
     });
   }
 }

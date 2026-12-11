@@ -222,4 +222,28 @@ class DeviceSecurityService {
       // ignore
     }
   }
+
+  Future<void> setPrivacyShieldConfig({
+    required bool enabled,
+    required bool isDark,
+    required int backgroundArgb,
+    required int primaryArgb,
+  }) async {
+    if (!isSupported) return;
+    try {
+      await _channel.invokeMethod<void>(
+        'setPrivacyShieldConfig',
+        <String, dynamic>{
+          'enabled': enabled,
+          'isDark': isDark,
+          'backgroundArgb': backgroundArgb,
+          'primaryArgb': primaryArgb,
+        },
+      );
+    } on MissingPluginException {
+      // ignore
+    } on PlatformException {
+      // ignore
+    }
+  }
 }

@@ -1,11 +1,69 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prism/core/crypto/vault_crypto.dart';
 import 'package:prism/core/models/asset_category.dart';
 import 'package:prism/core/models/asset_link.dart';
 import 'package:prism/core/models/vault_item.dart';
+import 'package:prism/core/services/device_security_service.dart';
+import 'package:prism/core/state/vault_controller.dart';
 import 'package:prism/core/storage/vault_storage.dart';
 
+class _MemStorage implements VaultStorage {
+  String? vault;
+  AppPreferences prefs = const AppPreferences();
+  final Map<String, String> attachments = <String, String>{};
+
+  @override
+  Future<void> createLocalSnapshot(String payload) async {}
+
+  @override
+  Future<void> deleteVault() async {
+    vault = null;
+    attachments.clear();
+  }
+
+  @override
+  Future<String?> readEncryptedAttachment(String attachmentId) async =>
+      attachments[attachmentId];
+
+  @override
+  Future<void> writeEncryptedAttachment(
+    String attachmentId,
+    String payload,
+  ) async {
+    attachments[attachmentId] = payload;
+  }
+
+  @override
+  Future<void> deleteEncryptedAttachment(String attachmentId) async {
+    attachments.remove(attachmentId);
+  }
+
+  @override
+  Future<List<String>> listAttachmentIds() async => attachments.keys.toList();
+
+  @override
+  Future<String> getOrCreateDeviceId() async => 'mem-device';
+
+  @override
+  Future<bool> hasVault() async => vault != null && vault!.isNotEmpty;
+
+  @override
+  Future<AppPreferences> readAppPrefs() async => prefs;
+
+  @override
+  Future<String?> readEncryptedVault() async => vault;
+
+  @override
+  Future<void> writeAppPrefs(AppPreferences next) async => prefs = next;
+
+  @override
+  Future<void> writeEncryptedVault(String payload) async => vault = payload;
+}
+
 void main() {
-  group('VaultItem & DeveloperKey serialization', () {
+  group('VaultItem, DeveloperKey, IdentityDoc & Certificate serialization', () {
     final now = DateTime.utc(2026, 12, 11, 10, 0);
 
     test(
@@ -90,6 +148,124 @@ void main() {
       final decodedLink = AssetLink.fromJson(link.toJson());
       expect(decodedLink.relationType, LinkRelationType.secretOf);
     });
+
+    test('roundtrips IdentityDoc, Certificate, and AssetAttachment', () {
+      final docItem = VaultItem(
+        id: 'doc-1',
+        category: AssetCategory.identityDoc,
+        title: '中国护照',
+        details: const IdentityDocDetails(
+          docType: '护照',
+          docNumber: 'E12345678',
+          holderName: '张三',
+          nationality: 'CN',
+          expiryDate: '2032-08-01',
+        ).toMap(),
+        attachments: [
+          AssetAttachment(
+            id: 'att-1',
+            fileName: 'passport_front.jpg',
+            mimeType: 'image/jpeg',
+            sizeBytes: 1024,
+            createdAt: now,
+          ),
+        ],
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final decodedDoc = VaultItem.fromJson(docItem.toJson());
+      expect(decodedDoc.category, AssetCategory.identityDoc);
+      expect(decodedDoc.identityDocDetails.docNumber, 'E12345678');
+      expect(decodedDoc.attachments.length, 1);
+      expect(decodedDoc.attachments.first.fileName, 'passport_front.jpg');
+
+      final certItem = VaultItem(
+        id: 'cert-1',
+        category: AssetCategory.certificate,
+        title: 'AWS SAA 认证',
+        details: const CertificateDetails(
+          certType: '职业资格证',
+          certNumber: 'AWS-9988',
+          issuer: 'Amazon Web Services',
+          expiryDate: '2028-01-01',
+        ).toMap(),
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final decodedCert = VaultItem.fromJson(certItem.toJson());
+      expect(decodedCert.category, AssetCategory.certificate);
+      expect(decodedCert.certificateDetails.issuer, 'Amazon Web Services');
+    });
+  });
+
+  group('Separate encrypted attachment & ZIP export/import', () {
+    test('exports and imports vault-only, images-only, and full ZIP backups',
+        () async {
+      final storage = _MemStorage();
+      final ctrl = VaultController(
+        storage: storage,
+        crypto: const VaultCrypto(iterations: 1000, useIsolate: false),
+        securityService: DeviceSecurityService(
+          availabilityLoader: () async => BiometricAvailability.unavailable,
+          hasSecretLoader: () async => false,
+          disableHandler: () async {},
+          screenProtectionHandler: (_) async {},
+        ),
+      );
+      await ctrl.init();
+      await ctrl.createVault('MasterPass#2026', loadSample: false);
+
+      final rawBytes = Uint8List.fromList([137, 80, 78, 71, 13, 10, 26, 10]);
+      final att = await ctrl.saveAttachment(
+        rawBytes,
+        fileName: 'id_scan.png',
+        mimeType: 'image/png',
+      );
+      final now = DateTime.now().toUtc();
+      await ctrl.upsertItem(
+        VaultItem(
+          id: 'doc-zip-1',
+          category: AssetCategory.identityDoc,
+          title: '身份证',
+          attachments: [att],
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+
+      final fullZip = await ctrl.exportBackupZip(
+        includeVault: true,
+        includeAttachments: true,
+      );
+      final imagesOnlyZip = await ctrl.exportBackupZip(
+        includeVault: false,
+        includeAttachments: true,
+      );
+
+      // Wipe and restore full ZIP
+      await ctrl.wipeLocalVault();
+      expect(await storage.listAttachmentIds(), isEmpty);
+
+      final fullMsg = await ctrl.importBackupZip(fullZip, 'MasterPass#2026');
+      expect(fullMsg, contains('1 张加密图片'));
+      expect(ctrl.activeItems.length, 1);
+      final loaded = await ctrl.loadAttachmentBytes(att.id);
+      expect(loaded, rawBytes);
+
+      // Wipe attachments and restore images-only ZIP into unlocked vault
+      await ctrl.deleteAttachmentFile(att.id);
+      expect(await storage.listAttachmentIds(), isEmpty);
+      final imgMsg = await ctrl.importBackupZip(
+        imagesOnlyZip,
+        'MasterPass#2026',
+        importVault: false,
+        importAttachments: true,
+      );
+      expect(imgMsg, contains('1 张加密图片'));
+      expect(await ctrl.loadAttachmentBytes(att.id), rawBytes);
+    });
   });
 
   group('AppPreferences defaults & FlClash appearance roundtrip', () {
@@ -99,7 +275,7 @@ void main() {
       expect(prefs.theme, AppThemePreference.light);
       expect(prefs.liquidGlass, LiquidGlassPreference.ultra);
       expect(prefs.biometricAutoPrompt, isTrue);
-      expect(prefs.preventScreenshots, isTrue);
+      expect(prefs.preventScreenshots, isFalse);
       expect(prefs.pureBlack, isFalse);
       expect(prefs.primaryColorValue, 0xFF2563EB);
       expect(prefs.colorStyle, ColorStylePreference.vivid);

@@ -65,6 +65,14 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
       return EsimUtils.daysRemaining(item.developerKeyDetails.expiresAt) ??
           999999;
     }
+    if (item.category == AssetCategory.identityDoc) {
+      return EsimUtils.daysRemaining(item.identityDocDetails.expiryDate) ??
+          999999;
+    }
+    if (item.category == AssetCategory.certificate) {
+      return EsimUtils.daysRemaining(item.certificateDetails.expiryDate) ??
+          999999;
+    }
     return 999999;
   }
 
@@ -557,6 +565,28 @@ class _AssetGridCard extends StatelessWidget {
         statusBadge = devKey.keyType;
         statusColor = item.category.accentColor;
       }
+    } else if (item.category == AssetCategory.identityDoc) {
+      final doc = item.identityDocDetails;
+      final days = EsimUtils.daysRemaining(doc.expiryDate);
+      if (days != null && days <= 90) {
+        statusBadge = days < 0 ? '证件已过期' : '$days天后到期';
+        statusColor =
+            days <= 30 ? PrismColors.roseAccent : PrismColors.amberAccent;
+      } else if (doc.docType.isNotEmpty) {
+        statusBadge = doc.docType;
+        statusColor = item.category.accentColor;
+      }
+    } else if (item.category == AssetCategory.certificate) {
+      final cert = item.certificateDetails;
+      final days = EsimUtils.daysRemaining(cert.expiryDate);
+      if (days != null && days <= 90) {
+        statusBadge = days < 0 ? '证书已过期' : '$days天后到期';
+        statusColor =
+            days <= 30 ? PrismColors.roseAccent : PrismColors.amberAccent;
+      } else if (cert.certType.isNotEmpty) {
+        statusBadge = cert.certType;
+        statusColor = item.category.accentColor;
+      }
     } else if (item.totpSecret != null) {
       statusBadge = '2FA';
       statusColor = PrismColors.emeraldAccent;
@@ -606,6 +636,16 @@ class _AssetGridCard extends StatelessWidget {
           quickCopy = (label: 'Key ID', value: dev.accessKeyId, sensitive: false);
         } else if (dev.publicKey.isNotEmpty) {
           quickCopy = (label: '公钥', value: dev.publicKey, sensitive: false);
+        }
+      case AssetCategory.identityDoc:
+        final doc = item.identityDocDetails;
+        if (doc.docNumber.isNotEmpty) {
+          quickCopy = (label: '证件号', value: doc.docNumber, sensitive: true);
+        }
+      case AssetCategory.certificate:
+        final cert = item.certificateDetails;
+        if (cert.certNumber.isNotEmpty) {
+          quickCopy = (label: '证书号', value: cert.certNumber, sensitive: false);
         }
       case AssetCategory.custom:
         final c = item.customDetails;

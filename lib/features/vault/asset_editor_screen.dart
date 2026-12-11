@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
@@ -11,6 +12,7 @@ import '../../core/utils/card_utils.dart';
 import '../../core/utils/esim_utils.dart';
 import '../../widgets/app_icon_picker_sheet.dart';
 import '../../widgets/asset_avatar.dart';
+import '../../widgets/attachment_gallery.dart';
 import '../../widgets/password_generator_sheet.dart';
 import 'link_picker_dialog.dart';
 
@@ -40,6 +42,8 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
   late bool _isFavorite;
   late List<String> _tags;
   late List<CustomField> _customFields;
+  late List<AssetAttachment> _attachments;
+  final List<String> _removedAttachmentIds = [];
   final List<LinkPickerResult> _pendingLinks = [];
   String? _customIconBase64;
   String? _customIconPackage;
@@ -121,6 +125,25 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
   late TextEditingController _devScopesCtrl;
   late TextEditingController _devExpiresAtCtrl;
 
+  // IdentityDoc controllers
+  late String _docType;
+  late TextEditingController _docNumberCtrl;
+  late TextEditingController _docHolderCtrl;
+  late TextEditingController _docNationalityCtrl;
+  late TextEditingController _docAuthorityCtrl;
+  late TextEditingController _docIssueDateCtrl;
+  late TextEditingController _docExpiryDateCtrl;
+  late TextEditingController _docAddressCtrl;
+
+  // Certificate controllers
+  late String _certType;
+  late TextEditingController _certNumberCtrl;
+  late TextEditingController _certHolderCtrl;
+  late TextEditingController _certIssuerCtrl;
+  late TextEditingController _certIssueDateCtrl;
+  late TextEditingController _certExpiryDateCtrl;
+  late TextEditingController _certVerifyUrlCtrl;
+
   // Custom asset controllers
   late TextEditingController _cusTypeCtrl;
   late TextEditingController _cusIdCtrl;
@@ -139,6 +162,9 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
     _isFavorite = isClone ? false : (item?.isFavorite ?? false);
     _tags = List<String>.from(item?.tags ?? const []);
     _customFields = List<CustomField>.from(item?.customFields ?? const []);
+    _attachments = isClone
+        ? <AssetAttachment>[]
+        : List<AssetAttachment>.from(item?.attachments ?? const []);
     _customIconBase64 = item?.customIconBase64;
     _customIconPackage = item?.customIconPackage;
     _customIconLabel = item?.customIconLabel;
@@ -222,6 +248,25 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
     _devScopesCtrl = TextEditingController(text: dev.scopes);
     _devExpiresAtCtrl = TextEditingController(text: dev.expiresAt);
 
+    final doc = item?.identityDocDetails ?? const IdentityDocDetails();
+    _docType = doc.docType.isEmpty ? '身份证' : doc.docType;
+    _docNumberCtrl = TextEditingController(text: doc.docNumber);
+    _docHolderCtrl = TextEditingController(text: doc.holderName);
+    _docNationalityCtrl = TextEditingController(text: doc.nationality);
+    _docAuthorityCtrl = TextEditingController(text: doc.issuingAuthority);
+    _docIssueDateCtrl = TextEditingController(text: doc.issueDate);
+    _docExpiryDateCtrl = TextEditingController(text: doc.expiryDate);
+    _docAddressCtrl = TextEditingController(text: doc.address);
+
+    final cert = item?.certificateDetails ?? const CertificateDetails();
+    _certType = cert.certType.isEmpty ? '职业资格证' : cert.certType;
+    _certNumberCtrl = TextEditingController(text: cert.certNumber);
+    _certHolderCtrl = TextEditingController(text: cert.holderName);
+    _certIssuerCtrl = TextEditingController(text: cert.issuer);
+    _certIssueDateCtrl = TextEditingController(text: cert.issueDate);
+    _certExpiryDateCtrl = TextEditingController(text: cert.expiryDate);
+    _certVerifyUrlCtrl = TextEditingController(text: cert.verifyUrl);
+
     final cus = item?.customDetails ?? const CustomAssetDetails();
     _cusTypeCtrl = TextEditingController(text: cus.assetType);
     _cusIdCtrl = TextEditingController(text: cus.identifier);
@@ -290,6 +335,19 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
       _devPassphraseCtrl,
       _devScopesCtrl,
       _devExpiresAtCtrl,
+      _docNumberCtrl,
+      _docHolderCtrl,
+      _docNationalityCtrl,
+      _docAuthorityCtrl,
+      _docIssueDateCtrl,
+      _docExpiryDateCtrl,
+      _docAddressCtrl,
+      _certNumberCtrl,
+      _certHolderCtrl,
+      _certIssuerCtrl,
+      _certIssueDateCtrl,
+      _certExpiryDateCtrl,
+      _certVerifyUrlCtrl,
       _cusTypeCtrl,
       _cusIdCtrl,
       _cusSecretCtrl,
@@ -500,6 +558,27 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
           scopes: _devScopesCtrl.text.trim(),
           expiresAt: _devExpiresAtCtrl.text.trim(),
         ).toMap();
+      case AssetCategory.identityDoc:
+        return IdentityDocDetails(
+          docType: _docType,
+          docNumber: _docNumberCtrl.text.trim(),
+          holderName: _docHolderCtrl.text.trim(),
+          nationality: _docNationalityCtrl.text.trim(),
+          issuingAuthority: _docAuthorityCtrl.text.trim(),
+          issueDate: _docIssueDateCtrl.text.trim(),
+          expiryDate: _docExpiryDateCtrl.text.trim(),
+          address: _docAddressCtrl.text.trim(),
+        ).toMap();
+      case AssetCategory.certificate:
+        return CertificateDetails(
+          certType: _certType,
+          certNumber: _certNumberCtrl.text.trim(),
+          holderName: _certHolderCtrl.text.trim(),
+          issuer: _certIssuerCtrl.text.trim(),
+          issueDate: _certIssueDateCtrl.text.trim(),
+          expiryDate: _certExpiryDateCtrl.text.trim(),
+          verifyUrl: _certVerifyUrlCtrl.text.trim(),
+        ).toMap();
       case AssetCategory.custom:
         return CustomAssetDetails(
           assetType: _cusTypeCtrl.text.trim(),
@@ -508,6 +587,28 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
           expiryDate: _cusExpiryCtrl.text.trim(),
         ).toMap();
     }
+  }
+
+  Future<void> _pickImageAttachment() async {
+    final picked = await FilePicker.pickFile(
+      dialogTitle: '选择要加密保存的图片（证件/证书/凭据）',
+      type: FileType.image,
+    );
+    if (picked == null || !mounted) return;
+    final bytes = await picked.readAsBytes();
+    if (bytes.isEmpty || !mounted) return;
+    final fileName = picked.name;
+    final lower = fileName.toLowerCase();
+    final mime = lower.endsWith('.png')
+        ? 'image/png'
+        : (lower.endsWith('.webp') ? 'image/webp' : 'image/jpeg');
+    final saved = await widget.controller.saveAttachment(
+      bytes,
+      fileName: fileName,
+      mimeType: mime,
+    );
+    if (!mounted) return;
+    setState(() => _attachments.add(saved));
   }
 
   Future<void> _save() async {
@@ -526,6 +627,7 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
         notes: _notesCtrl.text.trim(),
         details: _collectDetails(),
         customFields: _customFields,
+        attachments: _attachments,
         customIconBase64: _customIconBase64,
         customIconPackage: _customIconPackage,
         customIconLabel: _customIconLabel,
@@ -535,6 +637,9 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
       );
 
       await widget.controller.upsertItem(item);
+      for (final removedId in _removedAttachmentIds) {
+        await widget.controller.deleteAttachmentFile(removedId);
+      }
       for (final pending in _pendingLinks) {
         await widget.controller.addLink(
           sourceId: itemId,
@@ -867,6 +972,89 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
               ),
             ),
 
+            const SizedBox(height: 14),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            Icons.photo_library_outlined,
+                            size: 18,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '加密图片附件 (${_attachments.length})',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14.5,
+                                ),
+                              ),
+                              Text(
+                                '独立 AES-256-GCM 加密存储，支持打包或分包导出',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        FilledButton.tonalIcon(
+                          onPressed: _pickImageAttachment,
+                          icon: const Icon(Icons.add_photo_alternate_outlined,
+                              size: 18),
+                          label: const Text('上传图片'),
+                        ),
+                      ],
+                    ),
+                    if (_attachments.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: _attachments
+                            .map(
+                              (att) => EncryptedAttachmentThumb(
+                                controller: widget.controller,
+                                attachment: att,
+                                onDelete: () => setState(() {
+                                  _attachments.removeWhere(
+                                    (e) => e.id == att.id,
+                                  );
+                                  _removedAttachmentIds.add(att.id);
+                                }),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+
             if (hasOtherItems) ...[
               const SizedBox(height: 14),
               Card(
@@ -1062,6 +1250,8 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
         case AssetCategory.appIdentity:
           phone = item.appIdentityDetails.phone;
         case AssetCategory.developerKey:
+        case AssetCategory.identityDoc:
+        case AssetCategory.certificate:
         case AssetCategory.custom:
           phone = null;
       }
@@ -1892,6 +2082,189 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
                   icon: const Icon(Icons.calendar_today_outlined),
                 ),
               ),
+            ),
+          ],
+        );
+
+      case AssetCategory.identityDoc:
+        const baseDocTypes = [
+          '身份证',
+          '护照',
+          '驾驶证',
+          '港澳通行证',
+          '台湾通行证',
+          '居住证 / 签证',
+          '社保卡 / 医保卡',
+          '其他证件',
+        ];
+        final docTypeOptions = baseDocTypes.contains(_docType)
+            ? baseDocTypes
+            : [...baseDocTypes, _docType];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('证件与卡证字段',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: _docType,
+              decoration: const InputDecoration(labelText: '证件类型'),
+              items: docTypeOptions
+                  .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                  .toList(),
+              onChanged: (v) {
+                if (v != null) setState(() => _docType = v);
+              },
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _docHolderCtrl,
+              decoration: const InputDecoration(labelText: '持证人姓名'),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _docNumberCtrl,
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 13.5),
+              decoration: const InputDecoration(labelText: '证件号码'),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _docNationalityCtrl,
+                    decoration: const InputDecoration(labelText: '签发国家 / 地区'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextFormField(
+                    controller: _docAuthorityCtrl,
+                    decoration: const InputDecoration(labelText: '签发机关'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _docIssueDateCtrl,
+                    decoration: InputDecoration(
+                      labelText: '签发日期',
+                      suffixIcon: IconButton(
+                        tooltip: '选择日期',
+                        onPressed: () => _pickDateInto(_docIssueDateCtrl),
+                        icon: const Icon(Icons.calendar_today_outlined),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextFormField(
+                    controller: _docExpiryDateCtrl,
+                    decoration: InputDecoration(
+                      labelText: '有效期至',
+                      suffixIcon: IconButton(
+                        tooltip: '选择日期',
+                        onPressed: () => _pickDateInto(_docExpiryDateCtrl),
+                        icon: const Icon(Icons.calendar_today_outlined),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _docAddressCtrl,
+              decoration: const InputDecoration(labelText: '证件地址 / 备注'),
+            ),
+          ],
+        );
+
+      case AssetCategory.certificate:
+        const baseCertTypes = [
+          '职业资格证',
+          '学历学位证',
+          'SSL/TLS 证书',
+          '软件授权许可',
+          '荣誉 / 获奖证书',
+          '其他证书',
+        ];
+        final certTypeOptions = baseCertTypes.contains(_certType)
+            ? baseCertTypes
+            : [...baseCertTypes, _certType];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('证书与资质字段',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: _certType,
+              decoration: const InputDecoration(labelText: '证书类型'),
+              items: certTypeOptions
+                  .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                  .toList(),
+              onChanged: (v) {
+                if (v != null) setState(() => _certType = v);
+              },
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _certHolderCtrl,
+              decoration: const InputDecoration(labelText: '持有人 / 主体'),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _certNumberCtrl,
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 13.5),
+              decoration: const InputDecoration(labelText: '证书编号'),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _certIssuerCtrl,
+              decoration: const InputDecoration(labelText: '颁发机构'),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _certIssueDateCtrl,
+                    decoration: InputDecoration(
+                      labelText: '颁发日期',
+                      suffixIcon: IconButton(
+                        tooltip: '选择日期',
+                        onPressed: () => _pickDateInto(_certIssueDateCtrl),
+                        icon: const Icon(Icons.calendar_today_outlined),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextFormField(
+                    controller: _certExpiryDateCtrl,
+                    decoration: InputDecoration(
+                      labelText: '有效期至',
+                      suffixIcon: IconButton(
+                        tooltip: '选择日期',
+                        onPressed: () => _pickDateInto(_certExpiryDateCtrl),
+                        icon: const Icon(Icons.calendar_today_outlined),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _certVerifyUrlCtrl,
+              decoration: const InputDecoration(labelText: '核验网址 (URL)'),
             ),
           ],
         );

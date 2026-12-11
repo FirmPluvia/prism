@@ -35,11 +35,49 @@ class WebVaultStorage implements VaultStorage {
     await prefs.setString(_snapshotKey, payload);
   }
 
+  static const String _attPrefix = 'prism_att_v1_';
+
+  @override
+  Future<String?> readEncryptedAttachment(String attachmentId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('$_attPrefix$attachmentId');
+    return (raw == null || raw.trim().isEmpty) ? null : raw;
+  }
+
+  @override
+  Future<void> writeEncryptedAttachment(
+    String attachmentId,
+    String payload,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('$_attPrefix$attachmentId', payload);
+  }
+
+  @override
+  Future<void> deleteEncryptedAttachment(String attachmentId) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('$_attPrefix$attachmentId');
+  }
+
+  @override
+  Future<List<String>> listAttachmentIds() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs
+        .getKeys()
+        .where((k) => k.startsWith(_attPrefix))
+        .map((k) => k.substring(_attPrefix.length))
+        .toList();
+  }
+
   @override
   Future<void> deleteVault() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_vaultKey);
     await prefs.remove(_snapshotKey);
+    for (final key
+        in prefs.getKeys().where((k) => k.startsWith(_attPrefix)).toList()) {
+      await prefs.remove(key);
+    }
   }
 
   @override

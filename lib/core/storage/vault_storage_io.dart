@@ -73,11 +73,83 @@ class IoVaultStorage implements VaultStorage {
     }
   }
 
+  Future<Directory> _attachmentsDir() async {
+    final dir = await _vaultDir();
+    final attDir =
+        Directory('${dir.path}${Platform.pathSeparator}attachments');
+    if (!await attDir.exists()) {
+      await attDir.create(recursive: true);
+    }
+    return attDir;
+  }
+
+  String _safeAttachmentId(String id) =>
+      id.replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '_');
+
+  @override
+  Future<String?> readEncryptedAttachment(String attachmentId) async {
+    final dir = await _attachmentsDir();
+    final file = File(
+      '${dir.path}${Platform.pathSeparator}${_safeAttachmentId(attachmentId)}.prismimg',
+    );
+    if (!await file.exists()) return null;
+    final content = await file.readAsString();
+    return content.trim().isEmpty ? null : content;
+  }
+
+  @override
+  Future<void> writeEncryptedAttachment(
+    String attachmentId,
+    String payload,
+  ) async {
+    final dir = await _attachmentsDir();
+    final safeId = _safeAttachmentId(attachmentId);
+    final target = File('${dir.path}${Platform.pathSeparator}$safeId.prismimg');
+    final temp =
+        File('${dir.path}${Platform.pathSeparator}$safeId.prismimg.tmp');
+    await temp.writeAsString(payload, flush: true);
+    if (await target.exists()) {
+      await target.delete();
+    }
+    await temp.rename(target.path);
+  }
+
+  @override
+  Future<void> deleteEncryptedAttachment(String attachmentId) async {
+    final dir = await _attachmentsDir();
+    final file = File(
+      '${dir.path}${Platform.pathSeparator}${_safeAttachmentId(attachmentId)}.prismimg',
+    );
+    if (await file.exists()) {
+      await file.delete();
+    }
+  }
+
+  @override
+  Future<List<String>> listAttachmentIds() async {
+    final dir = await _attachmentsDir();
+    if (!await dir.exists()) return const [];
+    final ids = <String>[];
+    await for (final entity in dir.list()) {
+      if (entity is File && entity.path.endsWith('.prismimg')) {
+        final name = entity.uri.pathSegments.last;
+        ids.add(name.substring(0, name.length - '.prismimg'.length));
+      }
+    }
+    return ids;
+  }
+
   @override
   Future<void> deleteVault() async {
     final file = await _vaultFile();
     if (await file.exists()) {
       await file.delete();
+    }
+    final dir = await _vaultDir();
+    final attDir =
+        Directory('${dir.path}${Platform.pathSeparator}attachments');
+    if (await attDir.exists()) {
+      await attDir.delete(recursive: true);
     }
   }
 

@@ -313,6 +313,130 @@ class DeveloperKeyDetails {
       };
 }
 
+class AssetAttachment {
+  final String id;
+  final String fileName;
+  final String mimeType;
+  final int sizeBytes;
+  final DateTime createdAt;
+
+  const AssetAttachment({
+    required this.id,
+    required this.fileName,
+    this.mimeType = 'image/jpeg',
+    this.sizeBytes = 0,
+    required this.createdAt,
+  });
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'id': id,
+        'fileName': fileName,
+        'mimeType': mimeType,
+        'sizeBytes': sizeBytes,
+        'createdAt': createdAt.toUtc().toIso8601String(),
+      };
+
+  factory AssetAttachment.fromJson(Map<String, dynamic> json) {
+    return AssetAttachment(
+      id: json['id'] as String? ?? '',
+      fileName: json['fileName'] as String? ?? 'image.jpg',
+      mimeType: json['mimeType'] as String? ?? 'image/jpeg',
+      sizeBytes: (json['sizeBytes'] as num?)?.toInt() ?? 0,
+      createdAt:
+          DateTime.tryParse(json['createdAt'] as String? ?? '')?.toUtc() ??
+              DateTime.now().toUtc(),
+    );
+  }
+}
+
+class IdentityDocDetails {
+  final String docType;
+  final String docNumber;
+  final String holderName;
+  final String nationality;
+  final String issuingAuthority;
+  final String issueDate;
+  final String expiryDate;
+  final String address;
+
+  const IdentityDocDetails({
+    this.docType = '身份证',
+    this.docNumber = '',
+    this.holderName = '',
+    this.nationality = '',
+    this.issuingAuthority = '',
+    this.issueDate = '',
+    this.expiryDate = '',
+    this.address = '',
+  });
+
+  factory IdentityDocDetails.fromMap(Map<String, dynamic> map) {
+    return IdentityDocDetails(
+      docType: map['docType'] as String? ?? '身份证',
+      docNumber: map['docNumber'] as String? ?? '',
+      holderName: map['holderName'] as String? ?? '',
+      nationality: map['nationality'] as String? ?? '',
+      issuingAuthority: map['issuingAuthority'] as String? ?? '',
+      issueDate: map['issueDate'] as String? ?? '',
+      expiryDate: map['expiryDate'] as String? ?? '',
+      address: map['address'] as String? ?? '',
+    );
+  }
+
+  Map<String, dynamic> toMap() => <String, dynamic>{
+        'docType': docType,
+        'docNumber': docNumber,
+        'holderName': holderName,
+        'nationality': nationality,
+        'issuingAuthority': issuingAuthority,
+        'issueDate': issueDate,
+        'expiryDate': expiryDate,
+        'address': address,
+      };
+}
+
+class CertificateDetails {
+  final String certType;
+  final String certNumber;
+  final String holderName;
+  final String issuer;
+  final String issueDate;
+  final String expiryDate;
+  final String verifyUrl;
+
+  const CertificateDetails({
+    this.certType = '职业资格证',
+    this.certNumber = '',
+    this.holderName = '',
+    this.issuer = '',
+    this.issueDate = '',
+    this.expiryDate = '',
+    this.verifyUrl = '',
+  });
+
+  factory CertificateDetails.fromMap(Map<String, dynamic> map) {
+    return CertificateDetails(
+      certType: map['certType'] as String? ?? '职业资格证',
+      certNumber: map['certNumber'] as String? ?? '',
+      holderName: map['holderName'] as String? ?? '',
+      issuer: map['issuer'] as String? ?? '',
+      issueDate: map['issueDate'] as String? ?? '',
+      expiryDate: map['expiryDate'] as String? ?? '',
+      verifyUrl: map['verifyUrl'] as String? ?? '',
+    );
+  }
+
+  Map<String, dynamic> toMap() => <String, dynamic>{
+        'certType': certType,
+        'certNumber': certNumber,
+        'holderName': holderName,
+        'issuer': issuer,
+        'issueDate': issueDate,
+        'expiryDate': expiryDate,
+        'verifyUrl': verifyUrl,
+      };
+}
+
 class CustomAssetDetails {
   final String assetType;
   final String identifier;
@@ -353,6 +477,7 @@ class VaultItem {
   final String notes;
   final Map<String, dynamic> details;
   final List<CustomField> customFields;
+  final List<AssetAttachment> attachments;
   final String? customIconBase64;
   final String? customIconPackage;
   final String? customIconLabel;
@@ -371,6 +496,7 @@ class VaultItem {
     this.notes = '',
     this.details = const {},
     this.customFields = const [],
+    this.attachments = const [],
     this.customIconBase64,
     this.customIconPackage,
     this.customIconLabel,
@@ -388,6 +514,10 @@ class VaultItem {
   AppIdentityDetails get appIdentityDetails => AppIdentityDetails.fromMap(details);
   DeveloperKeyDetails get developerKeyDetails =>
       DeveloperKeyDetails.fromMap(details);
+  IdentityDocDetails get identityDocDetails =>
+      IdentityDocDetails.fromMap(details);
+  CertificateDetails get certificateDetails =>
+      CertificateDetails.fromMap(details);
   CustomAssetDetails get customDetails => CustomAssetDetails.fromMap(details);
 
   String? get primaryPassword {
@@ -406,6 +536,8 @@ class VaultItem {
         return p.isEmpty ? null : p;
       case AssetCategory.bankCard:
       case AssetCategory.esim:
+      case AssetCategory.identityDoc:
+      case AssetCategory.certificate:
         return null;
     }
   }
@@ -422,6 +554,12 @@ class VaultItem {
       case AssetCategory.developerKey:
         final d = developerKeyDetails;
         tokens.addAll([d.provider, d.endpoint, d.accessKeyId, d.keyType]);
+      case AssetCategory.identityDoc:
+        final d = identityDocDetails;
+        tokens.addAll([d.docType, d.docNumber, d.holderName]);
+      case AssetCategory.certificate:
+        final d = certificateDetails;
+        tokens.addAll([d.certType, d.certNumber, d.holderName, d.issuer]);
       case AssetCategory.custom:
         final d = customDetails;
         tokens.addAll([d.assetType, d.identifier]);
@@ -473,6 +611,12 @@ class VaultItem {
         return [d.provider, d.keyType, d.environment]
             .where((e) => e.isNotEmpty)
             .join(' · ');
+      case AssetCategory.identityDoc:
+        final d = identityDocDetails;
+        return [d.docType, d.holderName].where((e) => e.isNotEmpty).join(' · ');
+      case AssetCategory.certificate:
+        final d = certificateDetails;
+        return [d.certType, d.issuer].where((e) => e.isNotEmpty).join(' · ');
       case AssetCategory.custom:
         final d = customDetails;
         return [d.assetType, d.identifier].where((e) => e.isNotEmpty).join(' · ');
@@ -535,6 +679,25 @@ class VaultItem {
           d.scopes,
           d.expiresAt,
         ]);
+      case AssetCategory.identityDoc:
+        final d = identityDocDetails;
+        buffer.addAll([
+          d.docType,
+          d.docNumber,
+          d.holderName,
+          d.nationality,
+          d.issuingAuthority,
+          d.expiryDate,
+        ]);
+      case AssetCategory.certificate:
+        final d = certificateDetails;
+        buffer.addAll([
+          d.certType,
+          d.certNumber,
+          d.holderName,
+          d.issuer,
+          d.expiryDate,
+        ]);
       case AssetCategory.custom:
         final d = customDetails;
         buffer.addAll([d.assetType, d.identifier]);
@@ -542,6 +705,9 @@ class VaultItem {
     for (final cf in customFields) {
       buffer.add(cf.label);
       if (!cf.isSensitive) buffer.add(cf.value);
+    }
+    for (final att in attachments) {
+      buffer.add(att.fileName);
     }
     return buffer.join(' ').toLowerCase();
   }
@@ -556,6 +722,7 @@ class VaultItem {
     String? notes,
     Map<String, dynamic>? details,
     List<CustomField>? customFields,
+    List<AssetAttachment>? attachments,
     String? customIconBase64,
     String? customIconPackage,
     String? customIconLabel,
@@ -576,6 +743,7 @@ class VaultItem {
       notes: notes ?? this.notes,
       details: details ?? this.details,
       customFields: customFields ?? this.customFields,
+      attachments: attachments ?? this.attachments,
       customIconBase64: clearCustomIcon
           ? null
           : (customIconBase64 ?? this.customIconBase64),
@@ -603,6 +771,8 @@ class VaultItem {
         'notes': notes,
         'details': details,
         'customFields': customFields.map((e) => e.toJson()).toList(),
+        if (attachments.isNotEmpty)
+          'attachments': attachments.map((e) => e.toJson()).toList(),
         if (customIconBase64 != null) 'customIconBase64': customIconBase64,
         if (customIconPackage != null) 'customIconPackage': customIconPackage,
         if (customIconLabel != null) 'customIconLabel': customIconLabel,
@@ -630,6 +800,10 @@ class VaultItem {
       customFields: (json['customFields'] as List<dynamic>? ?? const [])
           .whereType<Map<String, dynamic>>()
           .map(CustomField.fromJson)
+          .toList(),
+      attachments: (json['attachments'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(AssetAttachment.fromJson)
           .toList(),
       customIconBase64: json['customIconBase64'] as String?,
       customIconPackage: json['customIconPackage'] as String?,

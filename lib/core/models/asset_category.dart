@@ -36,6 +36,20 @@ enum AssetCategory {
     icon: Icons.terminal_rounded,
     accentColor: Color(0xFF7C3AED),
   ),
+  identityDoc(
+    id: 'identityDoc',
+    label: '证件与卡证',
+    shortLabel: '证件',
+    icon: Icons.badge_outlined,
+    accentColor: Color(0xFF0EA5E9),
+  ),
+  certificate(
+    id: 'certificate',
+    label: '证书与资质',
+    shortLabel: '证书',
+    icon: Icons.workspace_premium_outlined,
+    accentColor: Color(0xFFF97316),
+  ),
   custom(
     id: 'custom',
     label: '自定义资产',

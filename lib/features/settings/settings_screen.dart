@@ -665,8 +665,9 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                           ),
                         ),
                       _PrismSwitchRow(
-                        title: '防截屏与多任务预览保护',
-                        subtitle: '阻止系统截图并在切后台时展示隐私护盾遮罩',
+                        title: '禁止系统截屏 (FLAG_SECURE)',
+                        subtitle:
+                            '开启后可阻止系统截屏，但后台预览将显示空白；关闭时切后台仍会由隐私护盾遮挡内容',
                         value: prefs.preventScreenshots,
                         onChanged: (v) => ctrl.updatePreferences(
                           prefs.copyWith(preventScreenshots: v),
@@ -741,19 +742,65 @@ class BackupSettingsScreen extends StatefulWidget {
 }
 
 class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
-  Future<void> _exportFile() async {
+  Future<void> _exportFullZip() async {
+    final zipBytes = await widget.controller.exportBackupZip(
+      includeVault: true,
+      includeAttachments: true,
+    );
+    final stamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
+    final savedUri = await FilePicker.saveFile(
+      dialogTitle: '导出完整加密备份 (.zip)',
+      fileName: 'prism_full_backup_$stamp.zip',
+      bytes: zipBytes,
+    );
+    if (!mounted) return;
+    if (savedUri != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('已导出加密 ZIP 完整备份（资产库 + 加密图片）')),
+      );
+    }
+  }
+
+  Future<void> _exportVaultOnlyFile() async {
     final payload = await widget.controller.exportEncryptedPayload();
     final stamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
     final bytes = Uint8List.fromList(utf8.encode(payload));
     final savedUri = await FilePicker.saveFile(
-      dialogTitle: '导出加密备份 (.prism)',
-      fileName: 'prism_backup_$stamp.prism',
+      dialogTitle: '仅导出资产数据 (.prism)',
+      fileName: 'prism_vault_$stamp.prism',
       bytes: bytes,
     );
     if (!mounted) return;
     if (savedUri != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('已导出端到端加密 .prism 备份文件')),
+        const SnackBar(content: Text('已导出轻量级 .prism 资产备份文件')),
+      );
+    }
+  }
+
+  Future<void> _exportAttachmentsOnlyZip() async {
+    final count = await widget.controller.storedAttachmentCount;
+    if (count == 0) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('当前没有可导出的加密图片附件')),
+      );
+      return;
+    }
+    final zipBytes = await widget.controller.exportBackupZip(
+      includeVault: false,
+      includeAttachments: true,
+    );
+    final stamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
+    final savedUri = await FilePicker.saveFile(
+      dialogTitle: '仅导出加密图片包 (.zip)',
+      fileName: 'prism_images_$stamp.zip',
+      bytes: zipBytes,
+    );
+    if (!mounted) return;
+    if (savedUri != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('已单独导出 $count 张加密图片 (.zip)')),
       );
     }
   }
@@ -772,14 +819,20 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
 
   Future<void> _importBackupFile() async {
     final picked = await FilePicker.pickFile(
-      dialogTitle: '选择棱镜 (.prism) 备份文件',
+      dialogTitle: '选择棱镜备份 (.zip / .prism)',
       type: FileType.any,
     );
     if (picked == null || !mounted) return;
     final bytes = await picked.readAsBytes();
-    final content = utf8.decode(bytes);
+    final isZip = picked.name.toLowerCase().endsWith('.zip') ||
+        (bytes.length >= 2 && bytes[0] == 0x50 && bytes[1] == 0x4B);
     if (!mounted) return;
-    await _runImportDialog(content);
+    if (isZip) {
+      await _runZipImportDialog(bytes);
+    } else {
+      final content = utf8.decode(bytes);
+      await _runImportDialog(content);
+    }
   }
 
   Future<void> _importPastedBackup() async {
@@ -808,6 +861,87 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
     textCtrl.dispose();
     if (raw == null || raw.isEmpty || !mounted) return;
     await _runImportDialog(raw);
+  }
+
+  Future<void> _runZipImportDialog(Uint8List zipBytes) async {
+    final pwdCtrl = TextEditingController();
+    var merge = true;
+    var importVault = true;
+    var importAttachments = true;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) => AlertDialog(
+          title: const Text('解密并导入 ZIP 备份'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: pwdCtrl,
+                obscureText: true,
+                autofocus: true,
+                decoration: const InputDecoration(labelText: '备份主密码'),
+              ),
+              const SizedBox(height: 10),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('导入资产数据'),
+                value: importVault,
+                onChanged: (v) =>
+                    setDialog(() => importVault = v ?? true),
+              ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('导入加密图片附件'),
+                value: importAttachments,
+                onChanged: (v) =>
+                    setDialog(() => importAttachments = v ?? true),
+              ),
+              if (importVault)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('与当前保险库智能合并'),
+                  subtitle: const Text('关闭则使用备份内容覆盖当前保险库'),
+                  value: merge,
+                  onChanged: (v) => setDialog(() => merge = v),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('开始导入'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final pwd = pwdCtrl.text;
+    pwdCtrl.dispose();
+    if (confirmed != true || pwd.isEmpty || !mounted) return;
+
+    try {
+      final msg = await widget.controller.importBackupZip(
+        zipBytes,
+        pwd,
+        mergeWithCurrent: merge,
+        importVault: importVault,
+        importAttachments: importAttachments,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('导入失败：$e')),
+      );
+    }
   }
 
   Future<void> _runImportDialog(String payload) async {
@@ -886,34 +1020,81 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  const Text(
+                    '打包 / 分包导出',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 6),
                   Text(
-                    '本应用已完全移除云端同步与网络权限，全部数据仅存本地。导出的 .prism 文件或文本采用 PBKDF2 + AES-256-GCM 端到端加密，可离线安全保管。',
+                    '图片附件与资产数据采用独立的 PBKDF2 + AES-256-GCM 加密。可一键打包为 ZIP，也可在图片较大时分开导出或导入。',
                     style: TextStyle(
                       fontSize: 13,
                       height: 1.5,
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: _exportFullZip,
+                        icon: const Icon(Icons.folder_zip_outlined, size: 18),
+                        label: const Text('完整加密打包 (.zip)'),
+                      ),
+                      FilledButton.tonalIcon(
+                        onPressed: _exportVaultOnlyFile,
+                        icon:
+                            const Icon(Icons.file_download_outlined, size: 18),
+                        label: const Text('仅导出资产 (.prism)'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _exportAttachmentsOnlyZip,
+                        icon: const Icon(Icons.photo_library_outlined,
+                            size: 18),
+                        label: const Text('仅导出加密图片 (.zip)'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _copyBackupPayload,
+                        icon: const Icon(Icons.copy_all_rounded, size: 18),
+                        label: const Text('复制资产密文'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    '导入恢复',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '支持导入完整 .zip、纯图片 .zip 或纯资产 .prism 文件，可按需勾选仅恢复资产或仅导入图片。',
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.5,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
                   Wrap(
                     spacing: 10,
                     runSpacing: 8,
                     children: [
                       FilledButton.tonalIcon(
-                        onPressed: _exportFile,
-                        icon:
-                            const Icon(Icons.file_download_outlined, size: 18),
-                        label: const Text('导出 .prism 文件'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: _copyBackupPayload,
-                        icon: const Icon(Icons.copy_all_rounded, size: 18),
-                        label: const Text('复制加密备份文本'),
-                      ),
-                      OutlinedButton.icon(
                         onPressed: _importBackupFile,
                         icon: const Icon(Icons.file_upload_outlined, size: 18),
-                        label: const Text('导入 .prism 文件'),
+                        label: const Text('选择文件导入 (.zip / .prism)'),
                       ),
                       OutlinedButton.icon(
                         onPressed: _importPastedBackup,

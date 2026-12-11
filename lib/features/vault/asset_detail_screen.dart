@@ -7,6 +7,7 @@ import '../../core/state/vault_controller.dart';
 import '../../core/utils/card_utils.dart';
 import '../../core/utils/esim_utils.dart';
 import '../../widgets/asset_avatar.dart';
+import '../../widgets/attachment_gallery.dart';
 import '../../widgets/bank_card_visual.dart';
 import '../../widgets/esim_card_visual.dart';
 import '../../widgets/prism_glass_surface.dart';
@@ -98,7 +99,18 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
 
         return Scaffold(
           appBar: AppBar(
-            title: Text(item.title, overflow: TextOverflow.ellipsis),
+            leadingWidth: 44,
+            titleSpacing: 4,
+            title: Text(
+              item.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.3,
+              ),
+            ),
             actions: [
               PrismGlassSurface(
                 variant: PrismGlassVariant.regular,
@@ -106,7 +118,7 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
                 child: Material(
                   type: MaterialType.transparency,
                   child: SizedBox(
-                    height: 40,
+                    height: 38,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: Row(
@@ -115,12 +127,17 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
                           IconButton(
                             tooltip: item.isFavorite ? '取消收藏' : '收藏',
                             visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints(
+                              minWidth: 34,
+                              minHeight: 34,
+                            ),
+                            padding: EdgeInsets.zero,
                             onPressed: () => ctrl.toggleFavorite(item.id),
                             icon: Icon(
                               item.isFavorite
                                   ? Icons.star_rounded
                                   : Icons.star_border_rounded,
-                              size: 20,
+                              size: 19,
                               color: item.isFavorite
                                   ? PrismColors.amberAccent
                                   : null,
@@ -129,6 +146,11 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
                           IconButton(
                             tooltip: '编辑',
                             visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints(
+                              minWidth: 34,
+                              minHeight: 34,
+                            ),
+                            padding: EdgeInsets.zero,
                             onPressed: () => Navigator.of(context).push(
                               MaterialPageRoute(
                                 builder: (_) => AssetEditorScreen(
@@ -137,11 +159,15 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
                                 ),
                               ),
                             ),
-                            icon: const Icon(Icons.edit_outlined, size: 20),
+                            icon: const Icon(Icons.edit_outlined, size: 19),
                           ),
                           PopupMenuButton<String>(
                             tooltip: '更多操作',
-                            icon: const Icon(Icons.more_horiz_rounded, size: 20),
+                            icon: const Icon(Icons.more_horiz_rounded, size: 19),
+                            constraints: const BoxConstraints(
+                              minWidth: 34,
+                              minHeight: 34,
+                            ),
                             padding: EdgeInsets.zero,
                             onSelected: (action) {
                               if (action == 'graph' &&
@@ -351,6 +377,69 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
                             style: const TextStyle(fontSize: 14, height: 1.5),
                           ),
                         ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+
+              if (item.attachments.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                color: scheme.primary.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Icon(
+                                Icons.photo_library_outlined,
+                                color: scheme.primary,
+                                size: 18,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                '加密图片附件 (${item.attachments.length})',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 15,
+                                ),
+                              ),
+                            ),
+                            if (mask)
+                              Text(
+                                '关闭隐私遮罩可查看',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 10,
+                          children: item.attachments
+                              .map(
+                                (att) => EncryptedAttachmentThumb(
+                                  controller: ctrl,
+                                  attachment: att,
+                                  masked: mask,
+                                ),
+                              )
+                              .toList(),
+                        ),
                       ],
                     ),
                   ),
@@ -947,6 +1036,95 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
           SecretFieldTile(
             label: '到期 / 轮换日期',
             value: d.expiresAt,
+            autoClearClipboard: autoClear,
+          ),
+        ];
+
+      case AssetCategory.identityDoc:
+        final d = item.identityDocDetails;
+        return [
+          SecretFieldTile(
+            label: '证件类型',
+            value: d.docType,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '持证人姓名',
+            value: d.holderName,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '证件号码',
+            value: d.docNumber,
+            isSensitive: true,
+            globalMask: mask,
+            monospace: true,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '签发国家 / 地区',
+            value: d.nationality,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '签发机关',
+            value: d.issuingAuthority,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '签发日期',
+            value: d.issueDate,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '有效期至',
+            value: d.expiryDate,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '证件地址',
+            value: d.address,
+            autoClearClipboard: autoClear,
+          ),
+        ];
+
+      case AssetCategory.certificate:
+        final d = item.certificateDetails;
+        return [
+          SecretFieldTile(
+            label: '证书类型',
+            value: d.certType,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '持有人 / 主体',
+            value: d.holderName,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '证书编号',
+            value: d.certNumber,
+            monospace: true,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '颁发机构',
+            value: d.issuer,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '颁发日期',
+            value: d.issueDate,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '有效期至',
+            value: d.expiryDate,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '核验网址',
+            value: d.verifyUrl,
             autoClearClipboard: autoClear,
           ),
         ];
