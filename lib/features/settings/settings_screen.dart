@@ -2,8 +2,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:prism_ui/prism_ui.dart' as pui;
 
 import '../../core/constants/app_theme.dart';
 import '../../core/crypto/vault_crypto.dart';
@@ -14,8 +15,15 @@ import '../../core/utils/clipboard_helper.dart';
 
 class SettingsScreen extends StatefulWidget {
   final VaultController controller;
+  final double topInset;
+  final double bottomInset;
 
-  const SettingsScreen({super.key, required this.controller});
+  const SettingsScreen({
+    super.key,
+    required this.controller,
+    this.topInset = 0,
+    this.bottomInset = 24,
+  });
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -367,7 +375,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final lastSync = ctrl.webDavConfig.lastSyncAt;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        widget.topInset + 8,
+        16,
+        widget.bottomInset + 28,
+      ),
       children: [
         // WebDAV Sync Card (collapsed & off by default)
         Card(
@@ -425,7 +438,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ],
                         ),
                       ),
-                      Switch(
+                      const SizedBox(width: 10),
+                      pui.Switch(
                         value: _webDavEnabled,
                         onChanged: _toggleWebDav,
                       ),
@@ -529,9 +543,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('每次修改资产后自动同步'),
+                      _PrismSwitchRow(
+                        title: '每次修改资产后自动同步',
                         value: _autoSync,
                         onChanged: (v) => setState(() => _autoSync = v),
                       ),
@@ -692,21 +705,57 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<AppThemePreference>(
-                  initialValue: prefs.theme,
-                  decoration: const InputDecoration(labelText: '主题风格'),
-                  items: AppThemePreference.values
-                      .map((t) =>
-                          DropdownMenuItem(value: t, child: Text(t.label)))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) {
-                      ctrl.updatePreferences(prefs.copyWith(theme: v));
-                    }
-                  },
+                const SizedBox(height: 14),
+                Text(
+                  '主题风格',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 6),
+                pui.SegmentedControl<AppThemePreference>(
+                  segments: const [
+                    (AppThemePreference.light, '简约白'),
+                    (AppThemePreference.dark, '暗夜模式'),
+                    (AppThemePreference.system, '跟随系统'),
+                  ],
+                  value: prefs.theme,
+                  onChanged: (v) => ctrl.updatePreferences(
+                    prefs.copyWith(theme: v),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  '液态玻璃质感',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                pui.SegmentedControl<LiquidGlassPreference>(
+                  segments: const [
+                    (LiquidGlassPreference.off, '关闭'),
+                    (LiquidGlassPreference.standard, '标准'),
+                    (LiquidGlassPreference.ultra, '极致'),
+                  ],
+                  value: prefs.liquidGlass,
+                  onChanged: (v) => ctrl.updatePreferences(
+                    prefs.copyWith(liquidGlass: v),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '借鉴 FlClash 同款实时折射玻璃，低配设备可切至标准或关闭',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 14),
                 DropdownButtonFormField<int>(
                   initialValue: prefs.autoLockMinutes,
                   decoration: const InputDecoration(labelText: '切后台自动锁定'),
@@ -723,18 +772,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     }
                   },
                 ),
-                const SizedBox(height: 6),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('系统生物识别解锁（指纹 / 面容）'),
-                  subtitle: Text(
-                    ctrl.biometricAvailable
-                        ? (ctrl.biometricEnabled
-                            ? '已绑定系统硬件密钥库，可快速解密进入'
-                            : '点击开启以绑定本机指纹或面容')
-                        : '当前设备暂不支持或未录入系统生物识别',
-                    style: const TextStyle(fontSize: 12),
-                  ),
+                const SizedBox(height: 8),
+                _PrismSwitchRow(
+                  title: '系统生物识别解锁（指纹 / 面容）',
+                  subtitle: ctrl.biometricAvailable
+                      ? (ctrl.biometricEnabled
+                          ? '已绑定系统硬件密钥库，可快速解密进入'
+                          : '点击开启以绑定本机指纹或面容')
+                      : '当前设备暂不支持或未录入系统生物识别',
                   value: ctrl.biometricEnabled,
                   onChanged: !ctrl.biometricAvailable
                       ? null
@@ -763,37 +808,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         },
                 ),
                 if (ctrl.biometricEnabled)
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('打开锁定页时自动唤起生物识别'),
+                  _PrismSwitchRow(
+                    title: '打开锁定页时自动唤起生物识别',
                     value: prefs.biometricAutoPrompt,
                     onChanged: (v) => ctrl.updatePreferences(
                       prefs.copyWith(biometricAutoPrompt: v),
                     ),
                   ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('防截屏与多任务预览保护'),
-                  subtitle: const Text(
-                    '阻止系统截图与后台多任务预览泄露敏感信息（Android）',
-                    style: TextStyle(fontSize: 12),
-                  ),
+                _PrismSwitchRow(
+                  title: '防截屏与多任务预览保护',
+                  subtitle: '阻止系统截图与后台多任务预览泄露敏感信息（Android）',
                   value: prefs.preventScreenshots,
                   onChanged: (v) => ctrl.updatePreferences(
                     prefs.copyWith(preventScreenshots: v),
                   ),
                 ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('默认开启敏感字段隐私遮罩'),
+                _PrismSwitchRow(
+                  title: '默认开启敏感字段隐私遮罩',
                   value: prefs.defaultPrivacyMask,
                   onChanged: (v) => ctrl.updatePreferences(
                     prefs.copyWith(defaultPrivacyMask: v),
                   ),
                 ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('复制敏感字段 30 秒后自动清空剪贴板'),
+                _PrismSwitchRow(
+                  title: '复制敏感字段 30 秒后自动清空剪贴板',
                   value: prefs.autoClearClipboard,
                   onChanged: (v) => ctrl.updatePreferences(
                     prefs.copyWith(autoClearClipboard: v),
@@ -845,6 +883,66 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _PrismSwitchRow extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  const _PrismSwitchRow({
+    required this.title,
+    this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final enabled = onChanged != null;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: enabled ? () => onChanged!(!value) : null,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w500,
+                      color: enabled
+                          ? scheme.onSurface
+                          : scheme.onSurface.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  if (subtitle != null && subtitle!.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            pui.Switch(value: value, onChanged: onChanged),
+          ],
+        ),
+      ),
     );
   }
 }

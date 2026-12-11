@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:prism_ui/prism_ui.dart' as pui;
 
 import 'core/constants/app_theme.dart';
+import 'core/constants/prism_ui_support.dart';
 import 'core/state/vault_controller.dart';
 import 'core/utils/clipboard_helper.dart';
 import 'features/lock/vault_lock_screen.dart';
@@ -57,12 +59,43 @@ class _PrismAppState extends State<PrismApp> with WidgetsBindingObserver {
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {
+        final glassQuality = _controller.liquidGlassQuality;
         return MaterialApp(
           title: '棱镜 · Prism',
           debugShowCheckedModeBanner: false,
           theme: PrismTheme.light(),
           darkTheme: PrismTheme.dark(),
           themeMode: _controller.themeMode,
+          localizationsDelegates: const [
+            PrismUiLocalizations.delegate,
+          ],
+          builder: (context, child) {
+            final isDark = Theme.of(context).brightness == Brightness.dark;
+            final mq = MediaQuery.of(context);
+            final scale = mq.textScaler.scale(1.0);
+            final glassEnabled = glassQuality != null;
+
+            return pui.Theme(
+              data: PrismTheme.prismUi(isDark: isDark),
+              child: Builder(
+                builder: (themedCtx) => pui.MeasureScope(
+                  measure: pui.Measure.of(themedCtx, scale),
+                  child: pui.ViewScope(
+                    size: mq.size,
+                    isMobile: mq.size.width < 840,
+                    child: pui.LiquidGlassScope(
+                      enabled: glassEnabled,
+                      quality: glassQuality ?? pui.LiquidGlassQuality.standard,
+                      child: pui.LiquidGlassHost(
+                        enabled: glassEnabled,
+                        child: child ?? const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
           home: !_controller.initialized
               ? const Scaffold(
                   body: Center(

@@ -5,7 +5,9 @@ import 'package:prism/core/crypto/vault_crypto.dart';
 import 'package:prism/core/services/device_security_service.dart';
 import 'package:prism/core/state/vault_controller.dart';
 import 'package:prism/core/storage/vault_storage.dart';
+import 'package:prism/features/graph/graph_screen.dart';
 import 'package:prism/widgets/prism_logo.dart';
+import 'package:prism_ui/prism_ui.dart' as pui;
 
 class _InMemoryVaultStorage implements VaultStorage {
   String? _vault;
@@ -53,7 +55,7 @@ class _InMemoryVaultStorage implements VaultStorage {
 
 void main() {
   testWidgets(
-      'Light theme default, no AppBar logo, graph controls, collapsed WebDAV, icon-only picker, sort & quick copy',
+      'Light theme default, Liquid Glass dock/sidebar, Graph controls alignment, Settings & Vault flow',
       (WidgetTester tester) async {
     // 1. Mobile viewport (390x844)
     tester.view.physicalSize = const Size(390, 844);
@@ -77,11 +79,15 @@ void main() {
     );
     await controller.init();
 
-    // Default theme must be light
+    // Default theme must be light and Liquid Glass ultra
     expect(controller.themeMode, ThemeMode.light);
+    expect(controller.prefs.liquidGlass, LiquidGlassPreference.ultra);
 
     await tester.pumpWidget(PrismApp(controller: controller));
     await tester.pumpAndSettle();
+
+    // Root LiquidGlassHost mounted
+    expect(find.byType(pui.LiquidGlassHost), findsOneWidget);
 
     // Onboarding lock screen visible
     expect(find.text('棱镜 · Prism'), findsOneWidget);
@@ -96,7 +102,7 @@ void main() {
     await tester.tap(find.text('创建并进入保险库'));
     await tester.pumpAndSettle();
 
-    // Should unlock into MainShell without PrismLogo in AppBar
+    // Should unlock into MainShell without PrismLogo in AppBar and with floating NavigationDock
     expect(
       find.descendant(
         of: find.byType(AppBar),
@@ -104,37 +110,61 @@ void main() {
       ),
       findsNothing,
     );
+    expect(find.byType(pui.NavigationDock), findsOneWidget);
     expect(find.text('Google 主力邮箱'), findsOneWidget);
     expect(find.text('Giffgaff 英国保号 eSIM'), findsOneWidget);
     expect(find.byIcon(Icons.sort_rounded), findsOneWidget);
     expect(find.byIcon(Icons.copy_rounded), findsWidgets);
 
-    // Navigate to Graph tab and verify upgraded controls
-    await tester.tap(find.text('图谱'));
+    // Navigate to Graph tab and verify aligned SegmentedControl & Relation label pill
+    await tester.tap(find.text('图谱').first);
     await tester.pumpAndSettle();
+    expect(find.byType(pui.SegmentedControl<GraphMode>), findsOneWidget);
     expect(find.text('全局脉络'), findsOneWidget);
+    expect(find.text('焦点分析'), findsOneWidget);
+    expect(find.text('关系标签'), findsOneWidget);
     expect(find.byIcon(Icons.fit_screen_rounded), findsOneWidget);
 
+    await tester.tap(find.text('关系标签'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.label_off_outlined), findsOneWidget);
+
     // Navigate to Tools tab
-    await tester.tap(find.text('安全工具'));
+    await tester.tap(find.text('安全工具').first);
     await tester.pumpAndSettle();
     expect(find.text('保险库安全与保号体检'), findsOneWidget);
 
-    // Navigate to Settings tab and verify WebDAV is off & collapsed by default
-    await tester.tap(find.text('设置'));
+    // Navigate to Settings tab and verify WebDAV collapsed + Liquid Glass options
+    await tester.tap(find.text('设置').first);
     await tester.pumpAndSettle();
     expect(find.text('WebDAV 云端加密同步'), findsOneWidget);
     expect(find.text('已关闭 · 点击开启并配置'), findsOneWidget);
     expect(find.text('WebDAV 服务器地址'), findsNothing);
-    expect(find.text('防截屏与多任务预览保护'), findsOneWidget);
 
-    // Tapping WebDAV header expands full WebDAV settings
     await tester.tap(find.text('WebDAV 云端加密同步'));
     await tester.pumpAndSettle();
     expect(find.text('WebDAV 服务器地址'), findsOneWidget);
 
+    final listScrollable = find
+        .byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.text('液态玻璃质感'),
+      240,
+      scrollable: listScrollable,
+    );
+    expect(find.text('液态玻璃质感'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('防截屏与多任务预览保护'),
+      240,
+      scrollable: listScrollable,
+    );
+    expect(find.text('防截屏与多任务预览保护'), findsOneWidget);
+
     // Navigate back to Vault and open editor (verify icon-only picker trigger)
-    await tester.tap(find.text('资产库'));
+    await tester.tap(find.text('资产库').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('新增资产'));
     await tester.pumpAndSettle();
@@ -151,10 +181,10 @@ void main() {
 
     expect(find.text('Cloudflare 域名账号'), findsOneWidget);
 
-    // 2. Desktop viewport (1280x800) with NavigationRail
+    // 2. Desktop viewport (1280x800) with prism_ui NavigationSidebar
     tester.view.physicalSize = const Size(1280, 800);
     await tester.pumpAndSettle();
-    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(pui.NavigationSidebar), findsOneWidget);
     expect(find.text('Cloudflare 域名账号'), findsOneWidget);
   });
 

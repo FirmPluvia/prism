@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:prism_ui/prism_ui.dart' as pui;
 
 class PrismColors {
   static const Color obsidianBg = Color(0xFF0B0E14);
@@ -13,15 +14,25 @@ class PrismColors {
   static const Color roseAccent = Color(0xFFF43F5E);
   static const Color pinkAccent = Color(0xFFEC4899);
 
-  static const Color lightBg = Color(0xFFF7F9FC);
+  static const Color lightBg = Color(0xFFF3F5F9);
   static const Color lightSurface = Color(0xFFFFFFFF);
   static const Color lightCard = Color(0xFFFFFFFF);
   static const Color lightInputFill = Color(0xFFF8FAFC);
-  static const Color lightBorder = Color(0xFFE8EEF5);
+  static const Color lightBorder = Color(0xFFE6ECF4);
   static const Color lightDivider = Color(0xFFEDF2F7);
 }
 
 class PrismTheme {
+  static pui.ThemeData prismUi({required bool isDark}) {
+    return pui.ThemeData(
+      colorScheme: pui.ColorScheme.fromSeed(
+        seedColor: PrismColors.indigoAccent,
+        brightness: isDark ? Brightness.dark : Brightness.light,
+        style: pui.ColorStyle.vivid,
+      ),
+    );
+  }
+
   static ThemeData light() {
     const scheme = ColorScheme.light(
       primary: PrismColors.indigoAccent,
@@ -56,9 +67,9 @@ class PrismTheme {
         centerTitle: false,
         titleTextStyle: TextStyle(
           color: Color(0xFF0F172A),
-          fontSize: 20,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.3,
+          fontSize: 22,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.4,
         ),
       ),
       cardTheme: CardThemeData(
@@ -66,16 +77,16 @@ class PrismTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: PrismColors.lightBorder, width: 1),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: const BorderSide(color: PrismColors.lightBorder, width: 0.8),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(14),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         ),
@@ -83,8 +94,8 @@ class PrismTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           side: const BorderSide(color: Color(0xFFDDE5EF)),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(14),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         ),
@@ -97,15 +108,15 @@ class PrismTheme {
           vertical: 13,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: Color(0xFFDDE5EF)),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: Color(0xFFDDE5EF)),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(
             color: PrismColors.indigoAccent,
             width: 1.5,
@@ -137,16 +148,16 @@ class PrismTheme {
         backgroundColor: PrismColors.lightSurface,
         selectedColor: PrismColors.indigoAccent.withValues(alpha: 0.11),
         side: const BorderSide(color: PrismColors.lightBorder),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(12),
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: PrismColors.indigoAccent,
         foregroundColor: Colors.white,
         elevation: 2,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(18),
         ),
       ),
       dividerTheme: const DividerThemeData(
@@ -154,24 +165,25 @@ class PrismTheme {
         thickness: 1,
       ),
       snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
         backgroundColor: const Color(0xFF0F172A),
         contentTextStyle: const TextStyle(color: Colors.white),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(16),
         ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: PrismColors.lightSurface,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(28),
         ),
       ),
-      bottomSheetTheme: const BottomSheetThemeData(
+      bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: PrismColors.lightSurface,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
       ),
     );
@@ -205,30 +217,36 @@ class PrismTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
+        titleTextStyle: TextStyle(
+          color: Color(0xFFF1F5F9),
+          fontSize: 22,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.4,
+        ),
       ),
       cardTheme: CardThemeData(
         color: PrismColors.obsidianCard,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: PrismColors.obsidianBorder, width: 1),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: const BorderSide(color: PrismColors.obsidianBorder, width: 0.8),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(14),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(14),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         ),
@@ -241,15 +259,15 @@ class PrismTheme {
           vertical: 13,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: PrismColors.obsidianBorder),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: PrismColors.obsidianBorder),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(
             color: Color(0xFF22D3EE),
             width: 1.5,
@@ -269,8 +287,8 @@ class PrismTheme {
         backgroundColor: PrismColors.obsidianSurface,
         selectedColor: const Color(0xFF6366F1).withValues(alpha: 0.25),
         side: const BorderSide(color: PrismColors.obsidianBorder),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(12),
         ),
       ),
       dividerTheme: const DividerThemeData(
@@ -278,11 +296,26 @@ class PrismTheme {
         thickness: 1,
       ),
       snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
         backgroundColor: PrismColors.obsidianCard,
         contentTextStyle: const TextStyle(color: Color(0xFFF1F5F9)),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(16),
           side: const BorderSide(color: PrismColors.obsidianBorder),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: PrismColors.obsidianSurface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(28),
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: PrismColors.obsidianSurface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
       ),
     );

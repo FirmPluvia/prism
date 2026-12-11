@@ -12,8 +12,15 @@ import '../vault/asset_detail_screen.dart';
 
 class ToolsScreen extends StatelessWidget {
   final VaultController controller;
+  final double topInset;
+  final double bottomInset;
 
-  const ToolsScreen({super.key, required this.controller});
+  const ToolsScreen({
+    super.key,
+    required this.controller,
+    this.topInset = 0,
+    this.bottomInset = 24,
+  });
 
   void _openItem(BuildContext context, VaultItem item) {
     Navigator.of(context).push(
@@ -51,7 +58,7 @@ class ToolsScreen extends StatelessWidget {
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
+      padding: EdgeInsets.fromLTRB(16, topInset + 8, 16, bottomInset + 28),
       children: [
         // Security Score Card
         Card(
@@ -103,13 +110,24 @@ class ToolsScreen extends StatelessWidget {
                           fontSize: 13,
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '共 ${ctrl.activeItems.length} 项资产 · ${ctrl.activeLinks.length} 条关联 · ${totpItems.length} 项已启用 2FA',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: scheme.onSurfaceVariant,
-                        ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          _ToolsStatPill(
+                            label: '${ctrl.activeItems.length} 项资产',
+                            color: PrismColors.indigoAccent,
+                          ),
+                          _ToolsStatPill(
+                            label: '${ctrl.activeLinks.length} 条关联',
+                            color: PrismColors.cyanAccent,
+                          ),
+                          _ToolsStatPill(
+                            label: '${totpItems.length} 项 2FA',
+                            color: PrismColors.emeraldAccent,
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -379,6 +397,37 @@ class ToolsScreen extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ToolsStatPill extends StatelessWidget {
+  final String label;
+  final Color color;
+
+  const _ToolsStatPill({
+    required this.label,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: ShapeDecoration(
+        color: color.withValues(alpha: 0.12),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(8),
+        ),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
+      ),
     );
   }
 }

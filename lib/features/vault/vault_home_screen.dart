@@ -8,6 +8,7 @@ import '../../core/utils/card_utils.dart';
 import '../../core/utils/clipboard_helper.dart';
 import '../../core/utils/esim_utils.dart';
 import '../../widgets/asset_avatar.dart';
+import '../../widgets/prism_glass_surface.dart';
 import 'asset_detail_screen.dart';
 import 'asset_editor_screen.dart';
 
@@ -24,11 +25,15 @@ enum VaultSortMode {
 class VaultHomeScreen extends StatefulWidget {
   final VaultController controller;
   final ValueChanged<String>? onOpenGraphForItem;
+  final double topInset;
+  final double bottomInset;
 
   const VaultHomeScreen({
     super.key,
     required this.controller,
     this.onOpenGraphForItem,
+    this.topInset = 0,
+    this.bottomInset = 24,
   });
 
   @override
@@ -142,138 +147,170 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
     final expiringCount =
         ctrl.expiringEsims.length + ctrl.expiringBankCards.length;
 
-    return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openEditor(initialCategory: _selectedCategory),
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('新增资产'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 92),
-        children: [
-          // Search bar + sort + favorite toggle
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _searchCtrl,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    hintText: '搜索名称、卡号尾号、手机号、运营商、标签...',
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    suffixIcon: _searchCtrl.text.isNotEmpty
-                        ? IconButton(
-                            onPressed: () {
-                              _searchCtrl.clear();
-                              setState(() {});
-                            },
-                            icon: const Icon(Icons.close_rounded),
-                          )
-                        : null,
+    return Stack(
+      children: [
+        ListView(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            widget.topInset + 8,
+            16,
+            widget.bottomInset + 86,
+          ),
+          children: [
+            // Aligned search bar + sort + favorite toggle
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _searchCtrl,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      hintText: '搜索名称、卡号尾号、手机号、运营商、标签...',
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 11,
+                      ),
+                      fillColor: scheme.surface,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(color: scheme.outline),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(color: scheme.outline),
+                      ),
+                      prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                      suffixIcon: _searchCtrl.text.isNotEmpty
+                          ? IconButton(
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                setState(() {});
+                              },
+                              icon: const Icon(Icons.close_rounded, size: 18),
+                            )
+                          : null,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 6),
-              PopupMenuButton<VaultSortMode>(
-                tooltip: '排序：${_sortMode.label}',
-                initialValue: _sortMode,
-                onSelected: (mode) => setState(() => _sortMode = mode),
-                icon: Icon(
-                  Icons.sort_rounded,
-                  color: _sortMode == VaultSortMode.updatedDesc
-                      ? null
-                      : scheme.primary,
-                ),
-                itemBuilder: (_) => VaultSortMode.values
-                    .map(
-                      (m) => PopupMenuItem(
-                        value: m,
-                        child: Row(
-                          children: [
-                            Icon(
-                              _sortMode == m
-                                  ? Icons.check_rounded
-                                  : Icons.circle_outlined,
-                              size: 17,
-                              color: _sortMode == m
-                                  ? scheme.primary
-                                  : Colors.transparent,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(m.label),
-                          ],
-                        ),
+                const SizedBox(width: 8),
+                DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: scheme.surface,
+                    shape: RoundedSuperellipseBorder(
+                      borderRadius: BorderRadius.circular(15),
+                      side: BorderSide(color: scheme.outline),
+                    ),
+                  ),
+                  child: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: PopupMenuButton<VaultSortMode>(
+                      tooltip: '排序：${_sortMode.label}',
+                      initialValue: _sortMode,
+                      onSelected: (mode) => setState(() => _sortMode = mode),
+                      icon: Icon(
+                        Icons.sort_rounded,
+                        size: 20,
+                        color: _sortMode == VaultSortMode.updatedDesc
+                            ? scheme.onSurfaceVariant
+                            : scheme.primary,
                       ),
-                    )
-                    .toList(),
-              ),
-              IconButton.filledTonal(
-                tooltip: _favoritesOnly ? '显示全部' : '仅看收藏',
-                onPressed: () =>
-                    setState(() => _favoritesOnly = !_favoritesOnly),
-                icon: Icon(
-                  _favoritesOnly ? Icons.star_rounded : Icons.star_border_rounded,
-                  color: _favoritesOnly ? PrismColors.amberAccent : null,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Category chips
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                ChoiceChip(
-                  label: Text('全部 (${all.length})'),
-                  selected: _selectedCategory == null,
-                  onSelected: (_) => setState(() => _selectedCategory = null),
+                      itemBuilder: (_) => VaultSortMode.values
+                          .map(
+                            (m) => PopupMenuItem(
+                              value: m,
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    _sortMode == m
+                                        ? Icons.check_rounded
+                                        : Icons.circle_outlined,
+                                    size: 17,
+                                    color: _sortMode == m
+                                        ? scheme.primary
+                                        : Colors.transparent,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(m.label),
+                                ],
+                              ),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 8),
-                ...AssetCategory.values.map((cat) {
-                  final count = categoryCounts[cat] ?? 0;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      avatar: Icon(
-                        cat.icon,
-                        size: 16,
-                        color: cat.accentColor,
-                      ),
-                      label: Text('${cat.shortLabel} ($count)'),
-                      selected: _selectedCategory == cat,
-                      onSelected: (_) => setState(() {
-                        _selectedCategory =
-                            _selectedCategory == cat ? null : cat;
-                      }),
+                Material(
+                  color: _favoritesOnly
+                      ? PrismColors.amberAccent.withValues(alpha: 0.14)
+                      : scheme.surface,
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.circular(15),
+                    side: BorderSide(
+                      color: _favoritesOnly
+                          ? PrismColors.amberAccent.withValues(alpha: 0.45)
+                          : scheme.outline,
                     ),
-                  );
-                }),
+                  ),
+                  child: InkWell(
+                    customBorder: RoundedSuperellipseBorder(
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    onTap: () =>
+                        setState(() => _favoritesOnly = !_favoritesOnly),
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Tooltip(
+                        message: _favoritesOnly ? '显示全部' : '仅看收藏',
+                        child: Icon(
+                          _favoritesOnly
+                              ? Icons.star_rounded
+                              : Icons.star_border_rounded,
+                          size: 20,
+                          color: _favoritesOnly
+                              ? PrismColors.amberAccent
+                              : scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
-          ),
+            const SizedBox(height: 12),
 
-          // Tag filter row
-          if (allTags.isNotEmpty) ...[
-            const SizedBox(height: 8),
+            // Category chips
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  Icon(Icons.sell_outlined,
-                      size: 15, color: scheme.onSurfaceVariant),
-                  const SizedBox(width: 6),
-                  ...allTags.map((tag) {
-                    final selected = _selectedTag == tag;
+                  ChoiceChip(
+                    showCheckmark: false,
+                    label: Text('全部 (${all.length})'),
+                    selected: _selectedCategory == null,
+                    onSelected: (_) => setState(() => _selectedCategory = null),
+                  ),
+                  const SizedBox(width: 8),
+                  ...AssetCategory.values.map((cat) {
+                    final count = categoryCounts[cat] ?? 0;
                     return Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: FilterChip(
-                        visualDensity: VisualDensity.compact,
-                        label: Text('#$tag', style: const TextStyle(fontSize: 12)),
-                        selected: selected,
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        showCheckmark: false,
+                        avatar: Icon(
+                          cat.icon,
+                          size: 16,
+                          color: cat.accentColor,
+                        ),
+                        label: Text('${cat.shortLabel} ($count)'),
+                        selected: _selectedCategory == cat,
                         onSelected: (_) => setState(() {
-                          _selectedTag = selected ? null : tag;
+                          _selectedCategory =
+                              _selectedCategory == cat ? null : cat;
                         }),
                       ),
                     );
@@ -281,70 +318,122 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
                 ],
               ),
             ),
-          ],
 
-          // Expiring alert banner (tappable to sort by expiry)
-          if (expiringCount > 0 && _searchCtrl.text.isEmpty) ...[
-            const SizedBox(height: 12),
-            InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: () => setState(() {
-                _selectedCategory = null;
-                _sortMode = VaultSortMode.expiryAsc;
-              }),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                decoration: BoxDecoration(
-                  color: PrismColors.amberAccent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: PrismColors.amberAccent.withValues(alpha: 0.45),
-                  ),
-                ),
+            // Tag filter row
+            if (allTags.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    const Icon(
-                      Icons.notifications_active_outlined,
-                      color: PrismColors.amberAccent,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        '有 $expiringCount 项 eSIM 保号或银行卡即将/已经到期，点击按到期优先排序。',
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                    ),
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      size: 18,
-                      color: PrismColors.amberAccent,
-                    ),
+                    Icon(Icons.sell_outlined,
+                        size: 15, color: scheme.onSurfaceVariant),
+                    const SizedBox(width: 6),
+                    ...allTags.map((tag) {
+                      final selected = _selectedTag == tag;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: FilterChip(
+                          showCheckmark: false,
+                          visualDensity: VisualDensity.compact,
+                          label:
+                              Text('#$tag', style: const TextStyle(fontSize: 12)),
+                          selected: selected,
+                          onSelected: (_) => setState(() {
+                            _selectedTag = selected ? null : tag;
+                          }),
+                        ),
+                      );
+                    }),
                   ],
                 ),
               ),
-            ),
-          ],
+            ],
 
-          const SizedBox(height: 14),
+            // Expiring alert banner (tappable to sort by expiry)
+            if (expiringCount > 0 && _searchCtrl.text.isEmpty) ...[
+              const SizedBox(height: 12),
+              InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => setState(() {
+                  _selectedCategory = null;
+                  _sortMode = VaultSortMode.expiryAsc;
+                }),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: ShapeDecoration(
+                    color: PrismColors.amberAccent.withValues(alpha: 0.12),
+                    shape: RoundedSuperellipseBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(
+                        color: PrismColors.amberAccent.withValues(alpha: 0.45),
+                      ),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.notifications_active_outlined,
+                        color: PrismColors.amberAccent,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          '有 $expiringCount 项 eSIM 保号或银行卡即将/已经到期，点击按到期优先排序。',
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      ),
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: PrismColors.amberAccent,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
 
-          if (filtered.isEmpty)
-            _EmptyVaultPlaceholder(
-              hasAnyItems: all.isNotEmpty,
-              onCreate: () => _openEditor(initialCategory: _selectedCategory),
-              onLoadSample: all.isEmpty ? ctrl.loadSampleData : null,
-            )
-          else
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final maxW = constraints.maxWidth;
-                final cols = maxW >= 1060 ? 3 : (maxW >= 680 ? 2 : 1);
-                if (cols == 1) {
-                  return Column(
+            const SizedBox(height: 14),
+
+            if (filtered.isEmpty)
+              _EmptyVaultPlaceholder(
+                hasAnyItems: all.isNotEmpty,
+                onCreate: () => _openEditor(initialCategory: _selectedCategory),
+                onLoadSample: all.isEmpty ? ctrl.loadSampleData : null,
+              )
+            else
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final maxW = constraints.maxWidth;
+                  final cols = maxW >= 1060 ? 3 : (maxW >= 680 ? 2 : 1);
+                  if (cols == 1) {
+                    return Column(
+                      children: filtered
+                          .map((item) => Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: _AssetGridCard(
+                                  item: item,
+                                  controller: ctrl,
+                                  onTap: () => _openDetail(item),
+                                ),
+                              ))
+                          .toList(),
+                    );
+                  }
+
+                  const spacing = 12.0;
+                  final itemWidth = (maxW - spacing * (cols - 1)) / cols;
+                  return Wrap(
+                    spacing: spacing,
+                    runSpacing: spacing,
                     children: filtered
-                        .map((item) => Padding(
-                              padding: const EdgeInsets.only(bottom: 10),
+                        .map((item) => SizedBox(
+                              width: itemWidth,
                               child: _AssetGridCard(
                                 item: item,
                                 controller: ctrl,
@@ -353,28 +442,48 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
                             ))
                         .toList(),
                   );
-                }
-
-                const spacing = 12.0;
-                final itemWidth = (maxW - spacing * (cols - 1)) / cols;
-                return Wrap(
-                  spacing: spacing,
-                  runSpacing: spacing,
-                  children: filtered
-                      .map((item) => SizedBox(
-                            width: itemWidth,
-                            child: _AssetGridCard(
-                              item: item,
-                              controller: ctrl,
-                              onTap: () => _openDetail(item),
-                            ),
-                          ))
-                      .toList(),
-                );
-              },
+                },
+              ),
+          ],
+        ),
+        Positioned(
+          right: 16,
+          bottom: widget.bottomInset + 12,
+          child: PrismGlassSurface(
+            variant: PrismGlassVariant.tinted,
+            tintColor: scheme.primary,
+            elevated: true,
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(24),
+                onTap: () => _openEditor(initialCategory: _selectedCategory),
+                child: const SizedBox(
+                  height: 48,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 18),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.add_rounded, color: Colors.white, size: 20),
+                        SizedBox(width: 6),
+                        Text(
+                          '新增资产',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
-        ],
-      ),
+          ),
+        ),
+      ],
     );
   }
 }

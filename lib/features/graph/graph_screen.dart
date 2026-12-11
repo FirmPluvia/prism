@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:prism_ui/prism_ui.dart' as pui;
 
 import '../../core/constants/app_theme.dart';
 import '../../core/models/asset_category.dart';
@@ -8,6 +9,7 @@ import '../../core/models/asset_link.dart';
 import '../../core/models/vault_item.dart';
 import '../../core/state/vault_controller.dart';
 import '../../widgets/asset_avatar.dart';
+import '../../widgets/prism_glass_surface.dart';
 import '../vault/asset_detail_screen.dart';
 import '../vault/link_picker_dialog.dart';
 
@@ -16,11 +18,15 @@ enum GraphMode { global, focus }
 class GraphScreen extends StatefulWidget {
   final VaultController controller;
   final String? initialFocusItemId;
+  final double topInset;
+  final double bottomInset;
 
   const GraphScreen({
     super.key,
     required this.controller,
     this.initialFocusItemId,
+    this.topInset = 0,
+    this.bottomInset = 12,
   });
 
   @override
@@ -158,7 +164,6 @@ class _GraphScreenState extends State<GraphScreen> {
     for (var iter = 0; iter < 80; iter++) {
       final disp = <String, Offset>{for (final id in ids) id: Offset.zero};
 
-      // Repulsion between all pairs
       for (var i = 0; i < ids.length; i++) {
         for (var j = i + 1; j < ids.length; j++) {
           final a = ids[i];
@@ -174,7 +179,6 @@ class _GraphScreenState extends State<GraphScreen> {
         }
       }
 
-      // Spring attraction along edges
       for (final link in links) {
         final pA = positions[link.sourceId];
         final pB = positions[link.targetId];
@@ -188,7 +192,6 @@ class _GraphScreenState extends State<GraphScreen> {
         disp[link.targetId] = disp[link.targetId]! - step;
       }
 
-      // Gravity toward center so disconnected nodes stay cohesive
       for (final id in ids) {
         final toCenter = center - positions[id]!;
         final next = positions[id]! + disp[id]! + toCenter * 0.015;
@@ -283,11 +286,12 @@ class _GraphScreenState extends State<GraphScreen> {
 
     final contentW = max(1.0, maxX - minX);
     final contentH = max(1.0, maxY - minY);
-    final scale = min(viewport.width / contentW, viewport.height / contentH)
+    final usableHeight = max(120.0, viewport.height - widget.bottomInset);
+    final scale = min(viewport.width / contentW, usableHeight / contentH)
         .clamp(0.42, 1.15);
 
     final tx = (viewport.width - contentW * scale) / 2 - minX * scale;
-    final ty = (viewport.height - contentH * scale) / 2 - minY * scale;
+    final ty = (usableHeight - contentH * scale) / 2 - minY * scale;
 
     _transformCtrl.value = Matrix4(
       scale,
@@ -397,7 +401,7 @@ class _GraphScreenState extends State<GraphScreen> {
                       .colorScheme
                       .primary
                       .withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: Text(
                   resolvedLinks.isEmpty
@@ -515,7 +519,12 @@ class _GraphScreenState extends State<GraphScreen> {
     if (allItems.isEmpty) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.fromLTRB(
+            24,
+            widget.topInset + 24,
+            24,
+            widget.bottomInset + 24,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -560,156 +569,178 @@ class _GraphScreenState extends State<GraphScreen> {
 
     return Column(
       children: [
-        // Top Controls
+        // Top aligned controls bar
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-          child: Wrap(
-            spacing: 10,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          padding: EdgeInsets.fromLTRB(16, widget.topInset + 8, 16, 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              SegmentedButton<GraphMode>(
-                segments: const [
-                  ButtonSegment(
-                    value: GraphMode.global,
-                    icon: Icon(Icons.public_rounded, size: 17),
-                    label: Text('全局脉络'),
-                  ),
-                  ButtonSegment(
-                    value: GraphMode.focus,
-                    icon: Icon(Icons.center_focus_strong_rounded, size: 17),
-                    label: Text('焦点影响分析'),
-                  ),
-                ],
-                selected: {_mode},
-                onSelectionChanged: (sel) {
-                  setState(() {
-                    _mode = sel.first;
-                    if (_mode == GraphMode.focus && _focusItemId == null) {
-                      _focusItemId = allItems.first.id;
-                    }
-                    _lastFittedSignature = '';
-                  });
-                },
-              ),
-              FilterChip(
-                avatar: Icon(
-                  _showLabels
-                      ? Icons.label_outline_rounded
-                      : Icons.label_off_outlined,
-                  size: 16,
-                ),
-                label: const Text('关系标签'),
-                selected: _showLabels,
-                onSelected: (v) => setState(() => _showLabels = v),
-              ),
-              if (_mode == GraphMode.focus)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 240),
-                  child: DropdownButtonFormField<String>(
-                    initialValue: effectiveFocusId,
-                    isDense: true,
-                    decoration: const InputDecoration(
-                      labelText: '焦点资产',
-                      contentPadding:
-                          EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    ),
-                    items: allItems
-                        .map((item) => DropdownMenuItem(
-                              value: item.id,
-                              child: Text(
-                                item.title,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ))
-                        .toList(),
-                    onChanged: (v) => setState(() {
-                      _focusItemId = v;
+              Expanded(
+                child: pui.SegmentedControl<GraphMode>(
+                  segments: const [
+                    (GraphMode.global, '全局脉络'),
+                    (GraphMode.focus, '焦点分析'),
+                  ],
+                  value: _mode,
+                  onChanged: (mode) {
+                    setState(() {
+                      _mode = mode;
+                      if (_mode == GraphMode.focus && _focusItemId == null) {
+                        _focusItemId = allItems.first.id;
+                      }
                       _lastFittedSignature = '';
-                    }),
-                  ),
+                    });
+                  },
                 ),
+              ),
+              const SizedBox(width: 10),
+              _RelationLabelToggle(
+                showLabels: _showLabels,
+                onTap: () => setState(() => _showLabels = !_showLabels),
+              ),
             ],
           ),
         ),
 
         // Legend & Impact summary bar
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: _mode == GraphMode.focus && effectiveFocusId != null
               ? Builder(builder: (_) {
                   final focusItem =
                       allItems.firstWhere((e) => e.id == effectiveFocusId);
-                  return Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 9,
-                    ),
-                    decoration: BoxDecoration(
-                      color:
-                          focusItem.category.accentColor.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: focusItem.category.accentColor
-                            .withValues(alpha: 0.28),
-                      ),
-                    ),
-                    child: Text(
-                      '影响半径：若「${focusItem.title}」发生变更或过期，将直接影响 ${focusNeighbors.length} 个一级关联资产（支持拖动与双指缩放）',
-                      style: const TextStyle(fontSize: 12.5),
-                    ),
-                  );
-                })
-              : SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      ...AssetCategory.values.map(
-                        (cat) => Padding(
-                          padding: const EdgeInsets.only(right: 12),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 9,
-                                height: 9,
-                                decoration: BoxDecoration(
-                                  color: cat.accentColor,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                cat.shortLabel,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
+                      DropdownButtonFormField<String>(
+                        initialValue: effectiveFocusId,
+                        isDense: true,
+                        decoration: const InputDecoration(
+                          labelText: '焦点资产',
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
                           ),
+                        ),
+                        items: allItems
+                            .map(
+                              (item) => DropdownMenuItem(
+                                value: item.id,
+                                child: Text(
+                                  item.title,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (v) => setState(() {
+                          _focusItemId = v;
+                          _lastFittedSignature = '';
+                        }),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 9,
+                        ),
+                        decoration: ShapeDecoration(
+                          color: focusItem.category.accentColor
+                              .withValues(alpha: 0.1),
+                          shape: RoundedSuperellipseBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            side: BorderSide(
+                              color: focusItem.category.accentColor
+                                  .withValues(alpha: 0.28),
+                            ),
+                          ),
+                        ),
+                        child: Text(
+                          '影响半径：若「${focusItem.title}」发生变更或过期，将直接影响 ${focusNeighbors.length} 个一级关联资产（支持拖动与双指缩放）',
+                          style: const TextStyle(fontSize: 12.5),
                         ),
                       ),
                     ],
-                  ),
+                  );
+                })
+              : Row(
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            ...AssetCategory.values.map(
+                              (cat) => Padding(
+                                padding: const EdgeInsets.only(right: 12),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 8,
+                                      height: 8,
+                                      decoration: BoxDecoration(
+                                        color: cat.accentColor,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      cat.shortLabel,
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: ShapeDecoration(
+                        color: scheme.surfaceContainerHighest,
+                        shape: RoundedSuperellipseBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      child: Text(
+                        '${allItems.length} 资产 · ${allLinks.length} 关联',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
         ),
-        const SizedBox(height: 8),
 
         // Interactive Graph Viewport
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(24),
               child: Container(
-                decoration: BoxDecoration(
+                decoration: ShapeDecoration(
                   color: isDark
                       ? PrismColors.obsidianSurface
                       : const Color(0xFFFFFFFF),
-                  border: Border.all(color: scheme.outline),
-                  borderRadius: BorderRadius.circular(18),
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.circular(24),
+                    side: BorderSide(color: scheme.outline),
+                  ),
                 ),
                 child: LayoutBuilder(
                   builder: (context, constraints) {
@@ -719,7 +750,7 @@ class _GraphScreenState extends State<GraphScreen> {
                     );
                     _viewportSize = viewport;
                     final signature =
-                        '${_mode.name}|${effectiveFocusId ?? ''}|${visibleItems.length}|${visibleLinks.length}|${viewport.width.round()}x${viewport.height.round()}';
+                        '${_mode.name}|${effectiveFocusId ?? ''}|${visibleItems.length}|${visibleLinks.length}|${viewport.width.round()}x${viewport.height.round()}|${widget.bottomInset.round()}';
                     if (_lastFittedSignature != signature) {
                       _lastFittedSignature = signature;
                       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -782,45 +813,51 @@ class _GraphScreenState extends State<GraphScreen> {
                           ),
                         ),
 
-                        // Floating zoom & center controls
+                        // Floating Liquid Glass zoom & center controls
                         Positioned(
-                          right: 12,
-                          bottom: 12,
-                          child: Material(
-                            color: scheme.surface.withValues(alpha: 0.94),
-                            elevation: 3,
-                            borderRadius: BorderRadius.circular(14),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: scheme.outline),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    tooltip: '缩小',
-                                    visualDensity: VisualDensity.compact,
-                                    onPressed: () => _zoomBy(0.82),
-                                    icon: const Icon(Icons.remove_rounded,
-                                        size: 20),
-                                  ),
-                                  IconButton(
-                                    tooltip: '居中适应视图',
-                                    visualDensity: VisualDensity.compact,
-                                    onPressed: () =>
-                                        _fitToViewport(positions, viewport),
-                                    icon: const Icon(Icons.fit_screen_rounded,
-                                        size: 19),
-                                  ),
-                                  IconButton(
-                                    tooltip: '放大',
-                                    visualDensity: VisualDensity.compact,
-                                    onPressed: () => _zoomBy(1.22),
-                                    icon:
-                                        const Icon(Icons.add_rounded, size: 20),
-                                  ),
-                                ],
+                          right: 14,
+                          bottom: widget.bottomInset + 14,
+                          child: PrismGlassSurface(
+                            variant: PrismGlassVariant.pill,
+                            elevated: true,
+                            child: Material(
+                              type: MaterialType.transparency,
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 4),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      tooltip: '缩小',
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: () => _zoomBy(0.82),
+                                      icon: const Icon(
+                                        Icons.remove_rounded,
+                                        size: 20,
+                                      ),
+                                    ),
+                                    IconButton(
+                                      tooltip: '居中适应视图',
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: () =>
+                                          _fitToViewport(positions, viewport),
+                                      icon: const Icon(
+                                        Icons.fit_screen_rounded,
+                                        size: 19,
+                                      ),
+                                    ),
+                                    IconButton(
+                                      tooltip: '放大',
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: () => _zoomBy(1.22),
+                                      icon: const Icon(
+                                        Icons.add_rounded,
+                                        size: 20,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -834,6 +871,74 @@ class _GraphScreenState extends State<GraphScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _RelationLabelToggle extends StatelessWidget {
+  final bool showLabels;
+  final VoidCallback onTap;
+
+  const _RelationLabelToggle({
+    required this.showLabels,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final shape = RoundedSuperellipseBorder(
+      borderRadius: BorderRadius.circular(22),
+      side: BorderSide(
+        color: showLabels
+            ? scheme.primary.withValues(alpha: isDark ? 0.55 : 0.35)
+            : scheme.outline,
+        width: 1,
+      ),
+    );
+    final bgColor = showLabels
+        ? scheme.primary.withValues(alpha: isDark ? 0.22 : 0.11)
+        : (isDark ? PrismColors.obsidianCard : Colors.white);
+    final fgColor = showLabels ? scheme.primary : scheme.onSurfaceVariant;
+
+    return Tooltip(
+      message: showLabels ? '隐藏连线关系文字' : '显示连线关系文字',
+      child: Material(
+        color: bgColor,
+        shape: shape,
+        child: InkWell(
+          customBorder: shape,
+          onTap: onTap,
+          child: SizedBox(
+            height: 44,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    showLabels
+                        ? Icons.label_rounded
+                        : Icons.label_off_outlined,
+                    size: 17,
+                    color: fgColor,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    '关系标签',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: fgColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -872,61 +977,62 @@ class _GraphNodeChip extends StatelessWidget {
       bgColor = isDark ? PrismColors.obsidianCard : Colors.white;
     }
 
+    final shape = RoundedSuperellipseBorder(
+      borderRadius: BorderRadius.circular(18),
+      side: BorderSide(
+        color: isFocus
+            ? accent
+            : (isNeighbor ? accent.withValues(alpha: 0.55) : scheme.outline),
+        width: isFocus ? 2 : 1,
+      ),
+    );
+
     return Material(
       color: bgColor,
-      elevation: isFocus ? 6 : 2,
-      shadowColor: accent.withValues(alpha: isFocus ? 0.28 : 0.12),
-      borderRadius: BorderRadius.circular(14),
+      elevation: isFocus ? 5 : 1.5,
+      shadowColor: accent.withValues(alpha: isFocus ? 0.24 : 0.10),
+      shape: shape,
       child: InkWell(
+        customBorder: shape,
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
+        child: SizedBox(
           width: width,
           height: height,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: isFocus
-                  ? accent
-                  : (isNeighbor
-                      ? accent.withValues(alpha: 0.55)
-                      : scheme.outline),
-              width: isFocus ? 2 : 1.1,
-            ),
-          ),
-          child: Row(
-            children: [
-              AssetAvatar(item: item, size: 34, borderRadius: 10),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      item.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Row(
+              children: [
+                AssetAvatar(item: item, size: 34, borderRadius: 11),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        item.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 1),
-                    Text(
-                      '${item.category.shortLabel} · $linkCount 关联',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        color: scheme.onSurfaceVariant,
+                      const SizedBox(height: 1),
+                      Text(
+                        '${item.category.shortLabel} · $linkCount 关联',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -971,10 +1077,10 @@ class _GraphEdgePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     // Clean subtle dot matrix background
     final dotPaint = Paint()
-      ..color = scheme.outline.withValues(alpha: isDark ? 0.45 : 0.7);
-    for (double x = 28; x < size.width; x += 36) {
-      for (double y = 28; y < size.height; y += 36) {
-        canvas.drawCircle(Offset(x, y), 1.05, dotPaint);
+      ..color = scheme.outline.withValues(alpha: isDark ? 0.38 : 0.65);
+    for (double x = 28; x < size.width; x += 28) {
+      for (double y = 28; y < size.height; y += 28) {
+        canvas.drawCircle(Offset(x, y), 1.0, dotPaint);
       }
     }
 
@@ -989,7 +1095,6 @@ class _GraphEdgePainter extends CustomPainter {
       canvas.drawCircle(c, 370, ringPaint);
     }
 
-    // Track parallel edges between same unordered node pair
     final pairCounts = <String, int>{};
     for (final link in links) {
       final a = link.sourceId.compareTo(link.targetId) <= 0
@@ -1044,7 +1149,6 @@ class _GraphEdgePainter extends CustomPainter {
       final normal = Offset(-dy, dx);
       final dist = normal.distance;
 
-      // Spread curves symmetrically if multiple links exist between the same pair
       final curvature = totalForPair == 1
           ? 20.0
           : (idxInPair - (totalForPair - 1) / 2.0) * 44.0 + 14.0;
@@ -1058,7 +1162,6 @@ class _GraphEdgePainter extends CustomPainter {
         ..quadraticBezierTo(ctrlPoint.dx, ctrlPoint.dy, end.dx, end.dy);
       canvas.drawPath(path, paint);
 
-      // Arrowhead at target border
       final tangent = end - ctrlPoint;
       if (tangent.distance > 1) {
         final angle = atan2(tangent.dy, tangent.dx);

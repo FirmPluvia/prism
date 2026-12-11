@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:prism_ui/prism_ui.dart' as pui show LiquidGlassQuality;
 import 'package:uuid/uuid.dart';
 
 import '../crypto/password_generator.dart';
@@ -90,6 +91,12 @@ class VaultController extends ChangeNotifier {
         return ThemeMode.dark;
     }
   }
+
+  pui.LiquidGlassQuality? get liquidGlassQuality => switch (_prefs.liquidGlass) {
+        LiquidGlassPreference.off => null,
+        LiquidGlassPreference.standard => pui.LiquidGlassQuality.standard,
+        LiquidGlassPreference.ultra => pui.LiquidGlassQuality.ultra,
+      };
 
   VaultDocument? get document => _document;
   List<VaultItem> get activeItems => _document?.activeItems ?? const [];

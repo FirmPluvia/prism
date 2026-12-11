@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:prism_ui/prism_ui.dart' as pui;
 
 import '../core/constants/preset_icons.dart';
 import '../core/services/installed_apps_service.dart';
@@ -152,21 +153,13 @@ class _AppIconPickerSheetState extends State<_AppIconPickerSheet> {
             const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
-              child: SegmentedButton<_PickerTab>(
+              child: pui.SegmentedControl<_PickerTab>(
                 segments: const [
-                  ButtonSegment(
-                    value: _PickerTab.installedApps,
-                    icon: Icon(Icons.android_rounded, size: 17),
-                    label: Text('本机应用'),
-                  ),
-                  ButtonSegment(
-                    value: _PickerTab.presetSymbols,
-                    icon: Icon(Icons.grid_view_rounded, size: 17),
-                    label: Text('简约图标'),
-                  ),
+                  (_PickerTab.installedApps, '本机应用'),
+                  (_PickerTab.presetSymbols, '简约图标'),
                 ],
-                selected: {_tab},
-                onSelectionChanged: (sel) => setState(() => _tab = sel.first),
+                value: _tab,
+                onChanged: (tab) => setState(() => _tab = tab),
               ),
             ),
             const SizedBox(height: 12),

@@ -56,17 +56,31 @@ void main() {
       expect(withCredsEnabled.isSyncEnabled, isTrue);
     });
 
-    test('AppPreferences defaults to light theme and screen/biometric protection',
+    test('AppPreferences defaults to light theme, ultra glass, and security protection',
         () {
       const prefs = AppPreferences();
       expect(prefs.theme, AppThemePreference.light);
+      expect(prefs.liquidGlass, LiquidGlassPreference.ultra);
       expect(prefs.biometricAutoPrompt, isTrue);
       expect(prefs.preventScreenshots, isTrue);
 
       final decoded = AppPreferences.fromJsonString(prefs.toJsonString());
       expect(decoded.theme, AppThemePreference.light);
+      expect(decoded.liquidGlass, LiquidGlassPreference.ultra);
       expect(decoded.biometricAutoPrompt, isTrue);
       expect(decoded.preventScreenshots, isTrue);
+
+      final standardPrefs = prefs.copyWith(liquidGlass: LiquidGlassPreference.standard);
+      expect(
+        AppPreferences.fromJsonString(standardPrefs.toJsonString()).liquidGlass,
+        LiquidGlassPreference.standard,
+      );
+
+      final offPrefs = prefs.copyWith(liquidGlass: LiquidGlassPreference.off);
+      expect(
+        AppPreferences.fromJsonString(offPrefs.toJsonString()).liquidGlass,
+        LiquidGlassPreference.off,
+      );
     });
   });
 }

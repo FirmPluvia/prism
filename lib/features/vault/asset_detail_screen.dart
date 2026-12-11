@@ -9,6 +9,7 @@ import '../../core/utils/esim_utils.dart';
 import '../../widgets/asset_avatar.dart';
 import '../../widgets/bank_card_visual.dart';
 import '../../widgets/esim_card_visual.dart';
+import '../../widgets/prism_glass_surface.dart';
 import '../../widgets/qr_code_view.dart';
 import '../../widgets/secret_field_tile.dart';
 import '../../widgets/totp_code_card.dart';
@@ -99,52 +100,84 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
           appBar: AppBar(
             title: Text(item.title, overflow: TextOverflow.ellipsis),
             actions: [
-              IconButton(
-                tooltip: item.isFavorite ? '取消收藏' : '收藏',
-                onPressed: () => ctrl.toggleFavorite(item.id),
-                icon: Icon(
-                  item.isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
-                  color: item.isFavorite ? PrismColors.amberAccent : null,
-                ),
-              ),
-              if (widget.onOpenGraphForItem != null)
-                IconButton(
-                  tooltip: '在关联图谱中分析影响',
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    widget.onOpenGraphForItem!(item.id);
-                  },
-                  icon: const Icon(Icons.hub_outlined),
-                ),
-              IconButton(
-                tooltip: '克隆为新资产',
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => AssetEditorScreen(
-                      controller: ctrl,
-                      cloneFromItem: item,
+              PrismGlassSurface(
+                variant: PrismGlassVariant.regular,
+                elevated: true,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: SizedBox(
+                    height: 40,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: item.isFavorite ? '取消收藏' : '收藏',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => ctrl.toggleFavorite(item.id),
+                            icon: Icon(
+                              item.isFavorite
+                                  ? Icons.star_rounded
+                                  : Icons.star_border_rounded,
+                              size: 20,
+                              color: item.isFavorite
+                                  ? PrismColors.amberAccent
+                                  : null,
+                            ),
+                          ),
+                          if (widget.onOpenGraphForItem != null)
+                            IconButton(
+                              tooltip: '在关联图谱中分析影响',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () {
+                                Navigator.of(context).pop();
+                                widget.onOpenGraphForItem!(item.id);
+                              },
+                              icon: const Icon(Icons.hub_outlined, size: 20),
+                            ),
+                          IconButton(
+                            tooltip: '克隆为新资产',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => AssetEditorScreen(
+                                  controller: ctrl,
+                                  cloneFromItem: item,
+                                ),
+                              ),
+                            ),
+                            icon: const Icon(Icons.copy_all_rounded, size: 19),
+                          ),
+                          IconButton(
+                            tooltip: '编辑',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => AssetEditorScreen(
+                                  controller: ctrl,
+                                  editingItem: item,
+                                ),
+                              ),
+                            ),
+                            icon: const Icon(Icons.edit_outlined, size: 20),
+                          ),
+                          IconButton(
+                            tooltip: '删除',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => _confirmDelete(item),
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 20,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-                icon: const Icon(Icons.copy_all_rounded),
               ),
-              IconButton(
-                tooltip: '编辑',
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => AssetEditorScreen(
-                      controller: ctrl,
-                      editingItem: item,
-                    ),
-                  ),
-                ),
-                icon: const Icon(Icons.edit_outlined),
-              ),
-              IconButton(
-                tooltip: '删除',
-                onPressed: () => _confirmDelete(item),
-                icon: const Icon(Icons.delete_outline_rounded),
-              ),
+              const SizedBox(width: 12),
             ],
           ),
           body: ListView(

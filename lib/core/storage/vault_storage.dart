@@ -21,8 +21,27 @@ enum AppThemePreference {
   }
 }
 
+enum LiquidGlassPreference {
+  off('off', '关闭'),
+  standard('standard', '标准'),
+  ultra('ultra', '极致');
+
+  final String id;
+  final String label;
+
+  const LiquidGlassPreference(this.id, this.label);
+
+  static LiquidGlassPreference fromId(String? id) {
+    for (final v in values) {
+      if (v.id == id) return v;
+    }
+    return LiquidGlassPreference.ultra;
+  }
+}
+
 class AppPreferences {
   final AppThemePreference theme;
+  final LiquidGlassPreference liquidGlass;
   final int autoLockMinutes;
   final bool autoClearClipboard;
   final bool defaultPrivacyMask;
@@ -31,6 +50,7 @@ class AppPreferences {
 
   const AppPreferences({
     this.theme = AppThemePreference.light,
+    this.liquidGlass = LiquidGlassPreference.ultra,
     this.autoLockMinutes = 5,
     this.autoClearClipboard = true,
     this.defaultPrivacyMask = true,
@@ -40,6 +60,7 @@ class AppPreferences {
 
   AppPreferences copyWith({
     AppThemePreference? theme,
+    LiquidGlassPreference? liquidGlass,
     int? autoLockMinutes,
     bool? autoClearClipboard,
     bool? defaultPrivacyMask,
@@ -48,6 +69,7 @@ class AppPreferences {
   }) {
     return AppPreferences(
       theme: theme ?? this.theme,
+      liquidGlass: liquidGlass ?? this.liquidGlass,
       autoLockMinutes: autoLockMinutes ?? this.autoLockMinutes,
       autoClearClipboard: autoClearClipboard ?? this.autoClearClipboard,
       defaultPrivacyMask: defaultPrivacyMask ?? this.defaultPrivacyMask,
@@ -58,6 +80,7 @@ class AppPreferences {
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         'theme': theme.id,
+        'liquidGlass': liquidGlass.id,
         'autoLockMinutes': autoLockMinutes,
         'autoClearClipboard': autoClearClipboard,
         'defaultPrivacyMask': defaultPrivacyMask,
@@ -70,6 +93,7 @@ class AppPreferences {
   factory AppPreferences.fromJson(Map<String, dynamic> json) {
     return AppPreferences(
       theme: AppThemePreference.fromId(json['theme'] as String?),
+      liquidGlass: LiquidGlassPreference.fromId(json['liquidGlass'] as String?),
       autoLockMinutes: (json['autoLockMinutes'] as num?)?.toInt() ?? 5,
       autoClearClipboard: json['autoClearClipboard'] as bool? ?? true,
       defaultPrivacyMask: json['defaultPrivacyMask'] as bool? ?? true,
