@@ -339,48 +339,123 @@ class AppearanceSettingsScreen extends StatelessWidget {
                     children: [
                       const _SectionLabel('主题预设'),
                       const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _ThemePresetOptionCard(
-                              title: '简约默认',
-                              subtitle: '克制纯净白',
-                              primaryColor: const Color(0xFF2563EB),
-                              secondaryColor: const Color(0xFFE6ECF4),
-                              selected: prefs.themePreset ==
-                                  ThemePresetPreference.minimalDefault,
-                              onTap: () => ctrl.updatePreferences(
-                                prefs.copyWith(
-                                  themePreset:
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          const spacing = 10.0;
+                          final cols = constraints.maxWidth >= 520 ? 3 : 2;
+                          final tileW =
+                              (constraints.maxWidth - spacing * (cols - 1)) /
+                                  cols;
+                          return Wrap(
+                            spacing: spacing,
+                            runSpacing: spacing,
+                            children: [
+                              SizedBox(
+                                width: tileW,
+                                child: _ThemePresetOptionCard(
+                                  title: '简约默认',
+                                  subtitle: '克制纯净白',
+                                  primaryColor: const Color(0xFF2563EB),
+                                  secondaryColor: const Color(0xFFE6ECF4),
+                                  selected: prefs.themePreset ==
                                       ThemePresetPreference.minimalDefault,
-                                  primaryColorValue: 0xFF2563EB,
-                                  colorStyle: ColorStylePreference.vivid,
+                                  onTap: () => ctrl.updatePreferences(
+                                    prefs.copyWith(
+                                      themePreset:
+                                          ThemePresetPreference.minimalDefault,
+                                      primaryColorValue: 0xFF2563EB,
+                                      colorStyle: ColorStylePreference.vivid,
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _ThemePresetOptionCard(
-                              title: '云朵苏打',
-                              subtitle: '玉桂狗风 · 奶蓝',
-                              primaryColor: PrismColors.cloudSodaSky,
-                              secondaryColor: PrismColors.cloudSodaPink,
-                              selected: prefs.themePreset ==
-                                  ThemePresetPreference.cinnamoroll,
-                              onTap: () => ctrl.updatePreferences(
-                                prefs.copyWith(
-                                  themePreset:
+                              SizedBox(
+                                width: tileW,
+                                child: _ThemePresetOptionCard(
+                                  title: '云朵苏打',
+                                  subtitle: '玉桂狗风 · 奶蓝',
+                                  primaryColor: PrismColors.cloudSodaSky,
+                                  secondaryColor: PrismColors.cloudSodaPink,
+                                  selected: prefs.themePreset ==
                                       ThemePresetPreference.cinnamoroll,
-                                  primaryColorValue: 0xFF5AAFE8,
-                                  theme: AppThemePreference.light,
-                                  pureBlack: false,
-                                  colorStyle: ColorStylePreference.soft,
+                                  onTap: () => ctrl.updatePreferences(
+                                    prefs.copyWith(
+                                      themePreset:
+                                          ThemePresetPreference.cinnamoroll,
+                                      primaryColorValue: 0xFF5AAFE8,
+                                      theme: AppThemePreference.light,
+                                      pureBlack: false,
+                                      colorStyle: ColorStylePreference.soft,
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
-                          ),
-                        ],
+                              SizedBox(
+                                width: tileW,
+                                child: _ThemePresetOptionCard(
+                                  title: '草莓舒芙蕾',
+                                  subtitle: '美乐蒂风 · 樱粉',
+                                  primaryColor: PrismColors.strawberryPink,
+                                  secondaryColor: PrismColors.strawberryCream,
+                                  selected: prefs.themePreset ==
+                                      ThemePresetPreference.strawberrySouffle,
+                                  onTap: () => ctrl.updatePreferences(
+                                    prefs.copyWith(
+                                      themePreset: ThemePresetPreference
+                                          .strawberrySouffle,
+                                      primaryColorValue: 0xFFFF7CA3,
+                                      theme: AppThemePreference.light,
+                                      pureBlack: false,
+                                      colorStyle: ColorStylePreference.soft,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              SizedBox(
+                                width: tileW,
+                                child: _ThemePresetOptionCard(
+                                  title: '甜酷黑莓',
+                                  subtitle: '库洛米风 · 丁香',
+                                  primaryColor: PrismColors.kuromiPurple,
+                                  secondaryColor: PrismColors.kuromiPink,
+                                  selected: prefs.themePreset ==
+                                      ThemePresetPreference.blackberryKuromi,
+                                  onTap: () => ctrl.updatePreferences(
+                                    prefs.copyWith(
+                                      themePreset: ThemePresetPreference
+                                          .blackberryKuromi,
+                                      primaryColorValue: 0xFF9D7BFF,
+                                      theme: AppThemePreference.light,
+                                      pureBlack: false,
+                                      colorStyle: ColorStylePreference.soft,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              SizedBox(
+                                width: tileW,
+                                child: _ThemePresetOptionCard(
+                                  title: '焦糖布丁',
+                                  subtitle: '布丁狗风 · 奶黄',
+                                  primaryColor: PrismColors.puddingGold,
+                                  secondaryColor: PrismColors.puddingCaramel,
+                                  selected: prefs.themePreset ==
+                                      ThemePresetPreference.caramelPudding,
+                                  onTap: () => ctrl.updatePreferences(
+                                    prefs.copyWith(
+                                      themePreset:
+                                          ThemePresetPreference.caramelPudding,
+                                      primaryColorValue: 0xFFE5A93B,
+                                      theme: AppThemePreference.light,
+                                      pureBlack: false,
+                                      colorStyle: ColorStylePreference.soft,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
                       ),
                     ],
                   ),

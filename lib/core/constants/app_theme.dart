@@ -30,16 +30,38 @@ class PrismColors {
   static const Color cloudSodaDivider = Color(0xFFE6F1FC);
   static const Color cloudSodaSky = Color(0xFF5AAFE8);
   static const Color cloudSodaPink = Color(0xFFFF9EBB);
+
+  static const Color strawberryBg = Color(0xFFFFF7FA);
+  static const Color strawberryInputFill = Color(0xFFFFFBFD);
+  static const Color strawberryBorder = Color(0xFFFFD8E5);
+  static const Color strawberryDivider = Color(0xFFFFE8F0);
+  static const Color strawberryPink = Color(0xFFFF7CA3);
+  static const Color strawberryCream = Color(0xFFFFD27D);
+
+  static const Color kuromiBg = Color(0xFFF7F5FF);
+  static const Color kuromiInputFill = Color(0xFFFAF8FF);
+  static const Color kuromiBorder = Color(0xFFE3DAFF);
+  static const Color kuromiDivider = Color(0xFFEEE8FF);
+  static const Color kuromiPurple = Color(0xFF9D7BFF);
+  static const Color kuromiPink = Color(0xFFFF5C8D);
+
+  static const Color puddingBg = Color(0xFFFFFDF3);
+  static const Color puddingInputFill = Color(0xFFFFFEF8);
+  static const Color puddingBorder = Color(0xFFF2E1B3);
+  static const Color puddingDivider = Color(0xFFF8EED0);
+  static const Color puddingGold = Color(0xFFE5A93B);
+  static const Color puddingCaramel = Color(0xFF8D5B4C);
 }
 
 class PrismTheme {
   static const List<({int value, String label})> presetSeedColors = [
     (value: 0xFF2563EB, label: '棱镜蓝'),
     (value: 0xFF5AAFE8, label: '云朵蓝'),
+    (value: 0xFFFF7CA3, label: '草莓粉'),
+    (value: 0xFF9D7BFF, label: '丁香紫'),
+    (value: 0xFFE5A93B, label: '布丁黄'),
     (value: 0xFF0891B2, label: '冰川青'),
-    (value: 0xFF7C3AED, label: '极光紫'),
     (value: 0xFF059669, label: '翡翠绿'),
-    (value: 0xFFD97706, label: '琥珀金'),
     (value: 0xFFE11D48, label: '曜石红'),
     (value: 0xFF475569, label: '钛空灰'),
   ];
@@ -87,45 +109,69 @@ class PrismTheme {
     ColorStylePreference colorStyle = ColorStylePreference.vivid,
     ThemePresetPreference themePreset = ThemePresetPreference.minimalDefault,
   }) {
-    final isCinnamoroll = themePreset == ThemePresetPreference.cinnamoroll;
+    final isCartoon = themePreset.isCartoon;
     final puiScheme = pui.ColorScheme.fromSeed(
       seedColor: Color(primaryColorValue),
       brightness: Brightness.light,
       style: toPuiColorStyle(colorStyle),
     );
     final useCleanWhite = colorStyle == ColorStylePreference.vivid;
-    final scaffoldBg = isCinnamoroll
-        ? PrismColors.cloudSodaBg
-        : (useCleanWhite ? PrismColors.lightBg : puiScheme.surfaceContainerLow);
-    final surfaceColor = isCinnamoroll || useCleanWhite
+    final scaffoldBg = switch (themePreset) {
+      ThemePresetPreference.cinnamoroll => PrismColors.cloudSodaBg,
+      ThemePresetPreference.strawberrySouffle => PrismColors.strawberryBg,
+      ThemePresetPreference.blackberryKuromi => PrismColors.kuromiBg,
+      ThemePresetPreference.caramelPudding => PrismColors.puddingBg,
+      ThemePresetPreference.minimalDefault =>
+        useCleanWhite ? PrismColors.lightBg : puiScheme.surfaceContainerLow,
+    };
+    final surfaceColor = isCartoon || useCleanWhite
         ? PrismColors.lightSurface
         : puiScheme.surfaceContainerLowest;
-    final cardColor = isCinnamoroll || useCleanWhite
+    final cardColor = isCartoon || useCleanWhite
         ? PrismColors.lightCard
         : puiScheme.surfaceContainerLowest;
-    final inputFill = isCinnamoroll
-        ? PrismColors.cloudSodaInputFill
-        : (useCleanWhite
-            ? PrismColors.lightInputFill
-            : puiScheme.surfaceContainerHigh.withValues(alpha: 0.45));
-    final borderColor = isCinnamoroll
-        ? PrismColors.cloudSodaBorder
-        : (useCleanWhite
-            ? PrismColors.lightBorder
-            : puiScheme.outlineVariant.withValues(alpha: 0.85));
-    final dividerColor = isCinnamoroll
-        ? PrismColors.cloudSodaDivider
-        : (useCleanWhite
-            ? PrismColors.lightDivider
-            : puiScheme.outlineVariant.withValues(alpha: 0.6));
+    final inputFill = switch (themePreset) {
+      ThemePresetPreference.cinnamoroll => PrismColors.cloudSodaInputFill,
+      ThemePresetPreference.strawberrySouffle => PrismColors.strawberryInputFill,
+      ThemePresetPreference.blackberryKuromi => PrismColors.kuromiInputFill,
+      ThemePresetPreference.caramelPudding => PrismColors.puddingInputFill,
+      ThemePresetPreference.minimalDefault => useCleanWhite
+          ? PrismColors.lightInputFill
+          : puiScheme.surfaceContainerHigh.withValues(alpha: 0.45),
+    };
+    final borderColor = switch (themePreset) {
+      ThemePresetPreference.cinnamoroll => PrismColors.cloudSodaBorder,
+      ThemePresetPreference.strawberrySouffle => PrismColors.strawberryBorder,
+      ThemePresetPreference.blackberryKuromi => PrismColors.kuromiBorder,
+      ThemePresetPreference.caramelPudding => PrismColors.puddingBorder,
+      ThemePresetPreference.minimalDefault => useCleanWhite
+          ? PrismColors.lightBorder
+          : puiScheme.outlineVariant.withValues(alpha: 0.85),
+    };
+    final dividerColor = switch (themePreset) {
+      ThemePresetPreference.cinnamoroll => PrismColors.cloudSodaDivider,
+      ThemePresetPreference.strawberrySouffle => PrismColors.strawberryDivider,
+      ThemePresetPreference.blackberryKuromi => PrismColors.kuromiDivider,
+      ThemePresetPreference.caramelPudding => PrismColors.puddingDivider,
+      ThemePresetPreference.minimalDefault => useCleanWhite
+          ? PrismColors.lightDivider
+          : puiScheme.outlineVariant.withValues(alpha: 0.6),
+    };
+    final secondaryColor = switch (themePreset) {
+      ThemePresetPreference.cinnamoroll => PrismColors.cloudSodaPink,
+      ThemePresetPreference.strawberrySouffle => PrismColors.strawberryCream,
+      ThemePresetPreference.blackberryKuromi => PrismColors.kuromiPink,
+      ThemePresetPreference.caramelPudding => PrismColors.puddingCaramel,
+      ThemePresetPreference.minimalDefault => puiScheme.secondary,
+    };
 
     final scheme = ColorScheme.light(
       primary: puiScheme.primary,
       onPrimary: puiScheme.onPrimary,
       primaryContainer: puiScheme.primaryContainer,
       onPrimaryContainer: puiScheme.onPrimaryContainer,
-      secondary: isCinnamoroll ? PrismColors.cloudSodaPink : puiScheme.secondary,
-      onSecondary: isCinnamoroll ? Colors.white : puiScheme.onSecondary,
+      secondary: secondaryColor,
+      onSecondary: isCartoon ? Colors.white : puiScheme.onSecondary,
       secondaryContainer: puiScheme.secondaryContainer,
       onSecondaryContainer: puiScheme.onSecondaryContainer,
       tertiary: puiScheme.tertiary,
@@ -164,7 +210,7 @@ class PrismTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.circular(isCinnamoroll ? 26 : 22),
+          borderRadius: BorderRadius.circular(isCartoon ? 26 : 22),
           side: BorderSide(color: borderColor, width: 0.8),
         ),
       ),
@@ -172,7 +218,7 @@ class PrismTheme {
         style: FilledButton.styleFrom(
           elevation: 0,
           shape: RoundedSuperellipseBorder(
-            borderRadius: BorderRadius.circular(isCinnamoroll ? 16 : 14),
+            borderRadius: BorderRadius.circular(isCartoon ? 16 : 14),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         ),
@@ -281,7 +327,6 @@ class PrismTheme {
     bool pureBlack = false,
     ThemePresetPreference themePreset = ThemePresetPreference.minimalDefault,
   }) {
-    final isCinnamoroll = themePreset == ThemePresetPreference.cinnamoroll;
     final puiScheme = pui.ColorScheme.fromSeed(
       seedColor: Color(primaryColorValue),
       brightness: Brightness.dark,
@@ -309,12 +354,20 @@ class PrismTheme {
             ? PrismColors.obsidianBorder
             : puiScheme.outlineVariant);
 
+    final secondaryColor = switch (themePreset) {
+      ThemePresetPreference.cinnamoroll => PrismColors.cloudSodaPink,
+      ThemePresetPreference.strawberrySouffle => PrismColors.strawberryCream,
+      ThemePresetPreference.blackberryKuromi => PrismColors.kuromiPink,
+      ThemePresetPreference.caramelPudding => PrismColors.puddingGold,
+      ThemePresetPreference.minimalDefault => puiScheme.secondary,
+    };
+
     final scheme = ColorScheme.dark(
       primary: puiScheme.primary,
       onPrimary: puiScheme.onPrimary,
       primaryContainer: puiScheme.primaryContainer,
       onPrimaryContainer: puiScheme.onPrimaryContainer,
-      secondary: isCinnamoroll ? PrismColors.cloudSodaPink : puiScheme.secondary,
+      secondary: secondaryColor,
       onSecondary: puiScheme.onSecondary,
       secondaryContainer: puiScheme.secondaryContainer,
       onSecondaryContainer: puiScheme.onSecondaryContainer,

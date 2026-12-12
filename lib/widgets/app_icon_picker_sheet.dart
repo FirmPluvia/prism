@@ -68,12 +68,13 @@ class _AppIconPickerSheetState extends State<_AppIconPickerSheet> {
   static const List<int?> _presetColorChoices = <int?>[
     null, // 默认分类色
     0xFF2563EB,
+    0xFF5AAFE8,
+    0xFFFF7CA3,
+    0xFF9D7BFF,
+    0xFFE5A93B,
     0xFF0891B2,
-    0xFF7C3AED,
     0xFF059669,
-    0xFFD97706,
     0xFFE11D48,
-    0xFF0EA5E9,
     0xFF475569,
   ];
 

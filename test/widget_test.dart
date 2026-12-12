@@ -161,9 +161,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('主题预设'), findsOneWidget);
     expect(find.text('云朵苏打'), findsOneWidget);
+    expect(find.text('草莓舒芙蕾'), findsOneWidget);
+    expect(find.text('甜酷黑莓'), findsOneWidget);
+    expect(find.text('焦糖布丁'), findsOneWidget);
     await tester.tap(find.text('云朵苏打'));
     await tester.pumpAndSettle();
     expect(controller.prefs.themePreset, ThemePresetPreference.cinnamoroll);
+    await tester.tap(find.text('草莓舒芙蕾'));
+    await tester.pumpAndSettle();
+    expect(
+      controller.prefs.themePreset,
+      ThemePresetPreference.strawberrySouffle,
+    );
     await tester.tap(find.text('简约默认'));
     await tester.pumpAndSettle();
     expect(controller.prefs.themePreset, ThemePresetPreference.minimalDefault);
@@ -192,6 +201,8 @@ void main() {
 
     // Switch back to floating dock
     await tester.tap(find.text('外观与液态玻璃'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('悬浮玻璃底栏'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('悬浮玻璃底栏'));
     await tester.pumpAndSettle();

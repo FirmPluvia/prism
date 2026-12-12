@@ -8,6 +8,7 @@ import '../../core/constants/app_theme.dart';
 import '../../core/crypto/password_generator.dart';
 import '../../core/crypto/vault_crypto.dart';
 import '../../core/state/vault_controller.dart';
+import '../../widgets/cartoon_theme_decor.dart';
 import '../../widgets/prism_logo.dart';
 
 class VaultLockScreen extends StatefulWidget {
@@ -260,21 +261,36 @@ class _VaultLockScreenState extends State<VaultLockScreen> {
             ),
           ),
           SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 440),
-                  child: Card(
-                    shape: cardShape,
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const Center(child: PrismLogo(size: 72)),
-                          const SizedBox(height: 16),
+            child: Stack(
+              children: [
+                CartoonAmbientBackdrop(
+                  preset: widget.controller.prefs.themePreset,
+                  isDark: isDark,
+                ),
+                Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 440),
+                      child: Card(
+                        shape: cardShape,
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Center(
+                                child: widget.controller.prefs.themePreset
+                                        .isCartoon
+                                    ? CartoonMascotBadge(
+                                        preset: widget
+                                            .controller.prefs.themePreset,
+                                        size: 76,
+                                      )
+                                    : const PrismLogo(size: 72),
+                              ),
+                              const SizedBox(height: 16),
                           Text(
                             '棱镜',
                             textAlign: TextAlign.center,
@@ -471,6 +487,8 @@ class _VaultLockScreenState extends State<VaultLockScreen> {
                   ),
                 ),
               ),
+            ),
+              ],
             ),
           ),
         ],

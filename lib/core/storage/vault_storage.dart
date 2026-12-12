@@ -78,12 +78,17 @@ enum TabTransitionPreference {
 
 enum ThemePresetPreference {
   minimalDefault('minimalDefault', '简约默认'),
-  cinnamoroll('cinnamoroll', '云朵苏打');
+  cinnamoroll('cinnamoroll', '云朵苏打'),
+  strawberrySouffle('strawberrySouffle', '草莓舒芙蕾'),
+  blackberryKuromi('blackberryKuromi', '甜酷黑莓'),
+  caramelPudding('caramelPudding', '焦糖布丁');
 
   final String id;
   final String label;
 
   const ThemePresetPreference(this.id, this.label);
+
+  bool get isCartoon => this != ThemePresetPreference.minimalDefault;
 
   static ThemePresetPreference fromId(String? id) {
     for (final v in values) {

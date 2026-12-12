@@ -41,6 +41,15 @@ class PresetIcons {
     PresetIconOption(key: 'heart', label: '喜爱', icon: Icons.favorite_border_rounded),
     PresetIconOption(key: 'cake', label: '甜品', icon: Icons.cake_outlined),
     PresetIconOption(key: 'pets', label: '萌宠', icon: Icons.pets_rounded),
+    PresetIconOption(key: 'coffee', label: '奶茶', icon: Icons.local_cafe_outlined),
+    PresetIconOption(key: 'flower', label: '花朵', icon: Icons.local_florist_outlined),
+    PresetIconOption(key: 'moon', label: '月亮', icon: Icons.nightlight_round),
+    PresetIconOption(key: 'sun', label: '晴天', icon: Icons.wb_sunny_outlined),
+    PresetIconOption(key: 'smile', label: '心情', icon: Icons.sentiment_satisfied_alt_rounded),
+    PresetIconOption(key: 'gift', label: '礼物', icon: Icons.card_giftcard_rounded),
+    PresetIconOption(key: 'icecream', label: '雪糕', icon: Icons.icecream_outlined),
+    PresetIconOption(key: 'palette', label: '手账', icon: Icons.palette_outlined),
+    PresetIconOption(key: 'camera', label: '拍照', icon: Icons.camera_alt_outlined),
   ];
 
   static PresetIconOption? byKey(String? key) {

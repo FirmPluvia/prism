@@ -6,9 +6,11 @@ import 'core/constants/app_theme.dart';
 import 'core/constants/prism_ui_support.dart';
 import 'core/services/device_security_service.dart';
 import 'core/state/vault_controller.dart';
+import 'core/storage/vault_storage.dart';
 import 'core/utils/clipboard_helper.dart';
 import 'features/lock/vault_lock_screen.dart';
 import 'features/shell/main_shell.dart';
+import 'widgets/cartoon_theme_decor.dart';
 import 'widgets/prism_logo.dart';
 
 class PrismApp extends StatefulWidget {
@@ -137,6 +139,7 @@ class _PrismAppState extends State<PrismApp> with WidgetsBindingObserver {
                                   Positioned.fill(
                                     child: _PrivacyShieldOverlay(
                                       isDark: isDark,
+                                      themePreset: prefs.themePreset,
                                       backgroundColor: Theme.of(context)
                                           .scaffoldBackgroundColor,
                                       primaryColor:
@@ -184,6 +187,7 @@ class _PrismAppState extends State<PrismApp> with WidgetsBindingObserver {
 
 class _PrivacyShieldOverlay extends StatelessWidget {
   final bool isDark;
+  final ThemePresetPreference themePreset;
   final Color backgroundColor;
   final Color primaryColor;
   final Color onSurface;
@@ -191,6 +195,7 @@ class _PrivacyShieldOverlay extends StatelessWidget {
 
   const _PrivacyShieldOverlay({
     required this.isDark,
+    required this.themePreset,
     required this.backgroundColor,
     required this.primaryColor,
     required this.onSurface,
@@ -209,25 +214,28 @@ class _PrivacyShieldOverlay extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 84,
-                  height: 84,
-                  decoration: ShapeDecoration(
-                    color: primaryColor.withValues(alpha: 0.12),
-                    shape: RoundedSuperellipseBorder(
-                      borderRadius: BorderRadius.circular(26),
-                      side: BorderSide(
-                        color: primaryColor.withValues(alpha: 0.28),
-                        width: 1.2,
+                if (themePreset.isCartoon)
+                  CartoonMascotBadge(preset: themePreset, size: 84)
+                else
+                  Container(
+                    width: 84,
+                    height: 84,
+                    decoration: ShapeDecoration(
+                      color: primaryColor.withValues(alpha: 0.12),
+                      shape: RoundedSuperellipseBorder(
+                        borderRadius: BorderRadius.circular(26),
+                        side: BorderSide(
+                          color: primaryColor.withValues(alpha: 0.28),
+                          width: 1.2,
+                        ),
                       ),
                     ),
+                    child: Icon(
+                      Icons.shield_rounded,
+                      size: 42,
+                      color: primaryColor,
+                    ),
                   ),
-                  child: Icon(
-                    Icons.shield_rounded,
-                    size: 42,
-                    color: primaryColor,
-                  ),
-                ),
                 const SizedBox(height: 18),
                 Text(
                   '隐私保护已开启',
