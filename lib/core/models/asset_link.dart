@@ -3,7 +3,7 @@ import 'vault_item.dart';
 enum LinkRelationType {
   boundEsim(
     id: 'boundEsim',
-    forwardLabel: '绑定手机 / eSIM',
+    forwardLabel: '绑定手机 / SIM卡',
     reverseLabel: '用于注册 / 验证',
   ),
   boundBankCard(

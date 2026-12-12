@@ -101,7 +101,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(pui.LiquidGlassHost), findsOneWidget);
-    expect(find.text('棱镜 · Prism'), findsOneWidget);
+    expect(find.text('棱镜'), findsOneWidget);
     expect(find.text('创建并进入保险库'), findsOneWidget);
     // Sample data switch must NOT appear on onboarding screen
     expect(find.textContaining('预置演示资产'), findsNothing);
@@ -122,12 +122,12 @@ void main() {
     // Background lifecycle should show privacy shield overlay and hide on resume
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     await tester.pump();
-    expect(find.text('隐私保护已开启，后台预览已隐藏'), findsOneWidget);
+    expect(find.text('隐私保护已开启'), findsOneWidget);
     expect(find.byIcon(Icons.shield_rounded), findsOneWidget);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
-    expect(find.text('隐私保护已开启，后台预览已隐藏'), findsNothing);
+    expect(find.text('隐私保护已开启'), findsNothing);
 
     // Navigate to Settings tab -> verify multi-page structure & bottom sample button
     await tester.tap(find.text('设置').first);

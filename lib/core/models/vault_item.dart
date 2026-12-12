@@ -10,6 +10,12 @@ class AccountDetails {
   final String totpSecret;
   final String recoveryCodes;
   final String loginMethod;
+  final String appName;
+  final String region;
+  final String oauthProvider;
+  final String subscriptionInfo;
+  final String renewalDate;
+  final String deviceNote;
 
   const AccountDetails({
     this.username = '',
@@ -20,11 +26,19 @@ class AccountDetails {
     this.totpSecret = '',
     this.recoveryCodes = '',
     this.loginMethod = '',
+    this.appName = '',
+    this.region = '',
+    this.oauthProvider = '',
+    this.subscriptionInfo = '',
+    this.renewalDate = '',
+    this.deviceNote = '',
   });
 
   factory AccountDetails.fromMap(Map<String, dynamic> map) {
+    final user = map['username'] as String? ?? '';
+    final accId = map['accountId'] as String? ?? '';
     return AccountDetails(
-      username: map['username'] as String? ?? '',
+      username: user.isNotEmpty ? user : accId,
       email: map['email'] as String? ?? '',
       phone: map['phone'] as String? ?? '',
       password: map['password'] as String? ?? '',
@@ -32,6 +46,12 @@ class AccountDetails {
       totpSecret: map['totpSecret'] as String? ?? '',
       recoveryCodes: map['recoveryCodes'] as String? ?? '',
       loginMethod: map['loginMethod'] as String? ?? '',
+      appName: map['appName'] as String? ?? '',
+      region: map['region'] as String? ?? '',
+      oauthProvider: map['oauthProvider'] as String? ?? '',
+      subscriptionInfo: map['subscriptionInfo'] as String? ?? '',
+      renewalDate: map['renewalDate'] as String? ?? '',
+      deviceNote: map['deviceNote'] as String? ?? '',
     );
   }
 
@@ -44,6 +64,12 @@ class AccountDetails {
         'totpSecret': totpSecret,
         'recoveryCodes': recoveryCodes,
         'loginMethod': loginMethod,
+        if (appName.isNotEmpty) 'appName': appName,
+        if (region.isNotEmpty) 'region': region,
+        if (oauthProvider.isNotEmpty) 'oauthProvider': oauthProvider,
+        if (subscriptionInfo.isNotEmpty) 'subscriptionInfo': subscriptionInfo,
+        if (renewalDate.isNotEmpty) 'renewalDate': renewalDate,
+        if (deviceNote.isNotEmpty) 'deviceNote': deviceNote,
       };
 }
 
@@ -120,6 +146,7 @@ class BankCardDetails {
 }
 
 class EsimDetails {
+  final String simType;
   final String provider;
   final String phoneNumber;
   final String region;
@@ -139,6 +166,7 @@ class EsimDetails {
   final String status;
 
   const EsimDetails({
+    this.simType = 'eSIM',
     this.provider = '',
     this.phoneNumber = '',
     this.region = '',
@@ -158,8 +186,11 @@ class EsimDetails {
     this.status = '使用中',
   });
 
+  bool get isPhysicalSim => simType == '普通 SIM';
+
   factory EsimDetails.fromMap(Map<String, dynamic> map) {
     return EsimDetails(
+      simType: map['simType'] as String? ?? 'eSIM',
       provider: map['provider'] as String? ?? '',
       phoneNumber: map['phoneNumber'] as String? ?? '',
       region: map['region'] as String? ?? '',
@@ -181,6 +212,7 @@ class EsimDetails {
   }
 
   Map<String, dynamic> toMap() => <String, dynamic>{
+        'simType': simType,
         'provider': provider,
         'phoneNumber': phoneNumber,
         'region': region,
@@ -198,64 +230,6 @@ class EsimDetails {
         'lastKeepAliveDate': lastKeepAliveDate,
         'keepAliveCycleDays': keepAliveCycleDays,
         'status': status,
-      };
-}
-
-class AppIdentityDetails {
-  final String appName;
-  final String accountId;
-  final String region;
-  final String email;
-  final String phone;
-  final String password;
-  final String totpSecret;
-  final String oauthProvider;
-  final String subscriptionInfo;
-  final String renewalDate;
-  final String deviceNote;
-
-  const AppIdentityDetails({
-    this.appName = '',
-    this.accountId = '',
-    this.region = '',
-    this.email = '',
-    this.phone = '',
-    this.password = '',
-    this.totpSecret = '',
-    this.oauthProvider = '',
-    this.subscriptionInfo = '',
-    this.renewalDate = '',
-    this.deviceNote = '',
-  });
-
-  factory AppIdentityDetails.fromMap(Map<String, dynamic> map) {
-    return AppIdentityDetails(
-      appName: map['appName'] as String? ?? '',
-      accountId: map['accountId'] as String? ?? '',
-      region: map['region'] as String? ?? '',
-      email: map['email'] as String? ?? '',
-      phone: map['phone'] as String? ?? '',
-      password: map['password'] as String? ?? '',
-      totpSecret: map['totpSecret'] as String? ?? '',
-      oauthProvider: map['oauthProvider'] as String? ?? '',
-      subscriptionInfo: map['subscriptionInfo'] as String? ?? '',
-      renewalDate: map['renewalDate'] as String? ?? '',
-      deviceNote: map['deviceNote'] as String? ?? '',
-    );
-  }
-
-  Map<String, dynamic> toMap() => <String, dynamic>{
-        'appName': appName,
-        'accountId': accountId,
-        'region': region,
-        'email': email,
-        'phone': phone,
-        'password': password,
-        'totpSecret': totpSecret,
-        'oauthProvider': oauthProvider,
-        'subscriptionInfo': subscriptionInfo,
-        'renewalDate': renewalDate,
-        'deviceNote': deviceNote,
       };
 }
 
@@ -482,6 +456,7 @@ class VaultItem {
   final String? customIconPackage;
   final String? customIconLabel;
   final String? presetIconKey;
+  final int? presetIconColorValue;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -501,6 +476,7 @@ class VaultItem {
     this.customIconPackage,
     this.customIconLabel,
     this.presetIconKey,
+    this.presetIconColorValue,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -511,7 +487,6 @@ class VaultItem {
   AccountDetails get accountDetails => AccountDetails.fromMap(details);
   BankCardDetails get bankCardDetails => BankCardDetails.fromMap(details);
   EsimDetails get esimDetails => EsimDetails.fromMap(details);
-  AppIdentityDetails get appIdentityDetails => AppIdentityDetails.fromMap(details);
   DeveloperKeyDetails get developerKeyDetails =>
       DeveloperKeyDetails.fromMap(details);
   IdentityDocDetails get identityDocDetails =>
@@ -524,9 +499,6 @@ class VaultItem {
     switch (category) {
       case AssetCategory.account:
         final p = accountDetails.password;
-        return p.isEmpty ? null : p;
-      case AssetCategory.appIdentity:
-        final p = appIdentityDetails.password;
         return p.isEmpty ? null : p;
       case AssetCategory.developerKey:
         final p = developerKeyDetails.passphrase;
@@ -547,10 +519,13 @@ class VaultItem {
     switch (category) {
       case AssetCategory.account:
         final d = accountDetails;
-        tokens.addAll([d.username, d.email, d.phone, d.website]);
-      case AssetCategory.appIdentity:
-        final d = appIdentityDetails;
-        tokens.addAll([d.appName, d.accountId, d.email, d.phone]);
+        tokens.addAll([
+          d.username,
+          d.email,
+          d.phone,
+          d.website,
+          d.appName,
+        ]);
       case AssetCategory.developerKey:
         final d = developerKeyDetails;
         tokens.addAll([d.provider, d.endpoint, d.accessKeyId, d.keyType]);
@@ -578,9 +553,6 @@ class VaultItem {
       case AssetCategory.account:
         final s = accountDetails.totpSecret;
         return s.isEmpty ? null : s;
-      case AssetCategory.appIdentity:
-        final s = appIdentityDetails.totpSecret;
-        return s.isEmpty ? null : s;
       default:
         return null;
     }
@@ -591,8 +563,12 @@ class VaultItem {
     switch (category) {
       case AssetCategory.account:
         final d = accountDetails;
+        if (d.appName.isNotEmpty && d.username.isNotEmpty) {
+          return '${d.appName} · ${d.username}';
+        }
         if (d.username.isNotEmpty) return d.username;
         if (d.email.isNotEmpty) return d.email;
+        if (d.appName.isNotEmpty) return d.appName;
         return d.website;
       case AssetCategory.bankCard:
         final d = bankCardDetails;
@@ -601,11 +577,6 @@ class VaultItem {
       case AssetCategory.esim:
         final d = esimDetails;
         return [d.provider, d.phoneNumber].where((e) => e.isNotEmpty).join(' · ');
-      case AssetCategory.appIdentity:
-        final d = appIdentityDetails;
-        return [d.appName, d.accountId.isNotEmpty ? d.accountId : d.email]
-            .where((e) => e.isNotEmpty)
-            .join(' · ');
       case AssetCategory.developerKey:
         final d = developerKeyDetails;
         return [d.provider, d.keyType, d.environment]
@@ -634,7 +605,19 @@ class VaultItem {
     switch (category) {
       case AssetCategory.account:
         final d = accountDetails;
-        buffer.addAll([d.username, d.email, d.phone, d.website, d.loginMethod]);
+        buffer.addAll([
+          d.username,
+          d.email,
+          d.phone,
+          d.website,
+          d.loginMethod,
+          d.appName,
+          d.region,
+          d.oauthProvider,
+          d.subscriptionInfo,
+          d.renewalDate,
+          d.deviceNote,
+        ]);
       case AssetCategory.bankCard:
         final d = bankCardDetails;
         buffer.addAll([
@@ -649,6 +632,7 @@ class VaultItem {
       case AssetCategory.esim:
         final d = esimDetails;
         buffer.addAll([
+          d.simType,
           d.provider,
           d.phoneNumber,
           d.region,
@@ -656,17 +640,6 @@ class VaultItem {
           d.planInfo,
           d.keepAliveRule,
           d.status,
-        ]);
-      case AssetCategory.appIdentity:
-        final d = appIdentityDetails;
-        buffer.addAll([
-          d.appName,
-          d.accountId,
-          d.region,
-          d.email,
-          d.phone,
-          d.oauthProvider,
-          d.subscriptionInfo,
         ]);
       case AssetCategory.developerKey:
         final d = developerKeyDetails;
@@ -727,6 +700,7 @@ class VaultItem {
     String? customIconPackage,
     String? customIconLabel,
     String? presetIconKey,
+    int? presetIconColorValue,
     bool clearCustomIcon = false,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -755,6 +729,9 @@ class VaultItem {
           : (customIconLabel ?? this.customIconLabel),
       presetIconKey:
           clearCustomIcon ? null : (presetIconKey ?? this.presetIconKey),
+      presetIconColorValue: clearCustomIcon
+          ? null
+          : (presetIconColorValue ?? this.presetIconColorValue),
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
@@ -777,6 +754,8 @@ class VaultItem {
         if (customIconPackage != null) 'customIconPackage': customIconPackage,
         if (customIconLabel != null) 'customIconLabel': customIconLabel,
         if (presetIconKey != null) 'presetIconKey': presetIconKey,
+        if (presetIconColorValue != null)
+          'presetIconColorValue': presetIconColorValue,
         'createdAt': createdAt.toUtc().toIso8601String(),
         'updatedAt': updatedAt.toUtc().toIso8601String(),
         'deletedAt': deletedAt?.toUtc().toIso8601String(),
@@ -809,6 +788,7 @@ class VaultItem {
       customIconPackage: json['customIconPackage'] as String?,
       customIconLabel: json['customIconLabel'] as String?,
       presetIconKey: json['presetIconKey'] as String?,
+      presetIconColorValue: (json['presetIconColorValue'] as num?)?.toInt(),
       createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '')?.toUtc() ??
           now,
       updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? '')?.toUtc() ??

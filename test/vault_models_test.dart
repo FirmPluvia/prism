@@ -67,16 +67,17 @@ void main() {
     final now = DateTime.utc(2026, 12, 11, 10, 0);
 
     test(
-        'roundtrips customIconBase64, customIconPackage, customIconLabel, and presetIconKey',
+        'roundtrips customIconBase64, customIconPackage, customIconLabel, presetIconKey, and presetIconColorValue',
         () {
       final item = VaultItem(
         id: 'app-1',
-        category: AssetCategory.appIdentity,
+        category: AssetCategory.account,
         title: 'WeChat',
         customIconBase64: 'iVBORw0KGgo=',
         customIconPackage: 'com.tencent.mm',
         customIconLabel: '微信',
         presetIconKey: 'chat',
+        presetIconColorValue: 0xFF059669,
         createdAt: now,
         updatedAt: now,
       );
@@ -88,12 +89,20 @@ void main() {
       expect(decoded.customIconPackage, 'com.tencent.mm');
       expect(decoded.customIconLabel, '微信');
       expect(decoded.presetIconKey, 'chat');
+      expect(decoded.presetIconColorValue, 0xFF059669);
 
       final cleared = decoded.copyWith(clearCustomIcon: true);
       expect(cleared.customIconBase64, isNull);
       expect(cleared.customIconPackage, isNull);
       expect(cleared.customIconLabel, isNull);
       expect(cleared.presetIconKey, isNull);
+      expect(cleared.presetIconColorValue, isNull);
+
+      expect(AssetCategory.fromId('appIdentity'), AssetCategory.account);
+      expect(
+        EsimDetails.fromMap(const {'simType': '普通 SIM'}).isPhysicalSim,
+        isTrue,
+      );
     });
 
     test('roundtrips DeveloperKeyDetails, secretOf link, and context tokens', () {

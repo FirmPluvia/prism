@@ -276,7 +276,7 @@ class _VaultLockScreenState extends State<VaultLockScreen> {
                           const Center(child: PrismLogo(size: 72)),
                           const SizedBox(height: 16),
                           Text(
-                            '棱镜 · Prism',
+                            '棱镜',
                             textAlign: TextAlign.center,
                             style: Theme.of(context)
                                 .textTheme

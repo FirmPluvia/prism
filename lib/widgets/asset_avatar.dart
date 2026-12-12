@@ -13,6 +13,7 @@ class AssetAvatar extends StatelessWidget {
   final AssetCategory category;
   final String? customIconBase64;
   final String? presetIconKey;
+  final int? presetIconColorValue;
   final double size;
   final double borderRadius;
 
@@ -23,13 +24,15 @@ class AssetAvatar extends StatelessWidget {
     this.borderRadius = 12,
   })  : category = item.category,
         customIconBase64 = item.customIconBase64,
-        presetIconKey = item.presetIconKey;
+        presetIconKey = item.presetIconKey,
+        presetIconColorValue = item.presetIconColorValue;
 
   const AssetAvatar.raw({
     super.key,
     required this.category,
     this.customIconBase64,
     this.presetIconKey,
+    this.presetIconColorValue,
     this.size = 40,
     this.borderRadius = 12,
   });
@@ -79,17 +82,20 @@ class AssetAvatar extends StatelessWidget {
     }
 
     final preset = PresetIcons.byKey(presetIconKey);
+    final iconTint = presetIconColorValue != null
+        ? Color(presetIconColorValue!)
+        : category.accentColor;
 
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: category.accentColor.withValues(alpha: 0.12),
+        color: iconTint.withValues(alpha: 0.13),
         borderRadius: BorderRadius.circular(borderRadius),
       ),
       child: Icon(
         preset?.icon ?? category.icon,
-        color: category.accentColor,
+        color: iconTint,
         size: size * 0.52,
       ),
     );

@@ -71,7 +71,7 @@ class _PrismAppState extends State<PrismApp> with WidgetsBindingObserver {
         final prefs = _controller.prefs;
         final glassQuality = _controller.liquidGlassQuality;
         return MaterialApp(
-          title: '棱镜 · Prism',
+          title: '棱镜',
           debugShowCheckedModeBanner: false,
           theme: PrismTheme.light(
             primaryColorValue: prefs.primaryColorValue,
@@ -228,20 +228,12 @@ class _PrivacyShieldOverlay extends StatelessWidget {
                 ),
                 const SizedBox(height: 18),
                 Text(
-                  '棱镜 · Prism',
+                  '隐私保护已开启',
                   style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
                     color: onSurface,
-                    letterSpacing: -0.4,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '隐私保护已开启，后台预览已隐藏',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: onSurfaceVariant,
+                    letterSpacing: -0.2,
                   ),
                 ),
               ],

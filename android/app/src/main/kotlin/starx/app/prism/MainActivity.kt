@@ -153,27 +153,14 @@ class MainActivity : FlutterFragmentActivity() {
             addView(iconView)
         }
 
-        val titleView = TextView(this).apply {
-            text = "棱镜 · Prism"
-            textSize = 20f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                bottomMargin = dp(6f)
-            }
-        }
-
         val subtitleView = TextView(this).apply {
-            text = "隐私保护已开启，后台预览已隐藏"
-            textSize = 13f
+            text = "隐私保护已开启"
+            textSize = 15f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             gravity = Gravity.CENTER
         }
 
         container.addView(badgeFrame)
-        container.addView(titleView)
         container.addView(subtitleView)
         overlay.addView(container)
         root.addView(overlay)
@@ -181,7 +168,7 @@ class MainActivity : FlutterFragmentActivity() {
         privacyShieldView = overlay
         privacyShieldCard = badgeBg
         privacyShieldIcon = iconView
-        privacyShieldTitle = titleView
+        privacyShieldTitle = null
         privacyShieldSubtitle = subtitleView
         applyPrivacyShieldTheme()
     }
@@ -207,11 +194,8 @@ class MainActivity : FlutterFragmentActivity() {
             setStroke(dp(1.2f), alphaStroke)
         }
         privacyShieldIcon?.setColorFilter(shieldPrimaryColor)
-        privacyShieldTitle?.setTextColor(
-            if (shieldIsDark) Color.parseColor("#F1F5F9") else Color.parseColor("#0F172A"),
-        )
         privacyShieldSubtitle?.setTextColor(
-            if (shieldIsDark) Color.parseColor("#94A3B8") else Color.parseColor("#64748B"),
+            if (shieldIsDark) Color.parseColor("#F1F5F9") else Color.parseColor("#0F172A"),
         )
     }
 

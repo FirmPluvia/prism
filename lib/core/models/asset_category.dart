@@ -17,17 +17,10 @@ enum AssetCategory {
   ),
   esim(
     id: 'esim',
-    label: '虚拟 eSIM',
-    shortLabel: 'eSIM',
+    label: 'SIM 卡',
+    shortLabel: 'SIM卡',
     icon: Icons.sim_card_rounded,
     accentColor: Color(0xFF22D3EE),
-  ),
-  appIdentity(
-    id: 'appIdentity',
-    label: '应用与服务',
-    shortLabel: '应用',
-    icon: Icons.apps_rounded,
-    accentColor: Color(0xFF10B981),
   ),
   developerKey(
     id: 'developerKey',
@@ -73,6 +66,7 @@ enum AssetCategory {
   });
 
   static AssetCategory fromId(String? id) {
+    if (id == 'appIdentity') return AssetCategory.account;
     for (final value in values) {
       if (value.id == id) return value;
     }

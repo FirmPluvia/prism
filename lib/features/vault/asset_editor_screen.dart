@@ -49,6 +49,7 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
   String? _customIconPackage;
   String? _customIconLabel;
   String? _presetIconKey;
+  int? _presetIconColorValue;
 
   // Common controllers
   late TextEditingController _titleCtrl;
@@ -65,6 +66,12 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
   late TextEditingController _accTotpCtrl;
   late TextEditingController _accRecoveryCtrl;
   late TextEditingController _accLoginMethodCtrl;
+  late TextEditingController _accAppNameCtrl;
+  late TextEditingController _accRegionCtrl;
+  late TextEditingController _accOauthCtrl;
+  late TextEditingController _accSubCtrl;
+  late TextEditingController _accRenewalCtrl;
+  late TextEditingController _accDeviceCtrl;
 
   // BankCard controllers
   late TextEditingController _cardBankCtrl;
@@ -81,7 +88,8 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
   late TextEditingController _cardDueDayCtrl;
   late TextEditingController _cardPhoneCtrl;
 
-  // eSIM controllers
+  // SIM / eSIM controllers
+  late String _esimSimType;
   late TextEditingController _esimProviderCtrl;
   late TextEditingController _esimPhoneCtrl;
   late TextEditingController _esimRegionCtrl;
@@ -99,19 +107,6 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
   late TextEditingController _esimLastCheckCtrl;
   late TextEditingController _esimCycleDaysCtrl;
   late String _esimStatus;
-
-  // AppIdentity controllers
-  late TextEditingController _appNameCtrl;
-  late TextEditingController _appAccIdCtrl;
-  late TextEditingController _appRegionCtrl;
-  late TextEditingController _appEmailCtrl;
-  late TextEditingController _appPhoneCtrl;
-  late TextEditingController _appPassCtrl;
-  late TextEditingController _appTotpCtrl;
-  late TextEditingController _appOauthCtrl;
-  late TextEditingController _appSubCtrl;
-  late TextEditingController _appRenewalCtrl;
-  late TextEditingController _appDeviceCtrl;
 
   // DeveloperKey controllers
   late String _devKeyType;
@@ -169,6 +164,7 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
     _customIconPackage = item?.customIconPackage;
     _customIconLabel = item?.customIconLabel;
     _presetIconKey = item?.presetIconKey;
+    _presetIconColorValue = item?.presetIconColorValue;
 
     final rawTitle = item?.title ?? '';
     _titleCtrl = TextEditingController(
@@ -186,6 +182,12 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
     _accTotpCtrl = TextEditingController(text: acc.totpSecret);
     _accRecoveryCtrl = TextEditingController(text: acc.recoveryCodes);
     _accLoginMethodCtrl = TextEditingController(text: acc.loginMethod);
+    _accAppNameCtrl = TextEditingController(text: acc.appName);
+    _accRegionCtrl = TextEditingController(text: acc.region);
+    _accOauthCtrl = TextEditingController(text: acc.oauthProvider);
+    _accSubCtrl = TextEditingController(text: acc.subscriptionInfo);
+    _accRenewalCtrl = TextEditingController(text: acc.renewalDate);
+    _accDeviceCtrl = TextEditingController(text: acc.deviceNote);
 
     final card = item?.bankCardDetails ?? const BankCardDetails();
     _cardBankCtrl = TextEditingController(text: card.bankName);
@@ -203,6 +205,7 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
     _cardPhoneCtrl = TextEditingController(text: card.boundPhone);
 
     final esim = item?.esimDetails ?? const EsimDetails();
+    _esimSimType = esim.simType == '普通 SIM' ? '普通 SIM' : 'eSIM';
     _esimProviderCtrl = TextEditingController(text: esim.provider);
     _esimPhoneCtrl = TextEditingController(text: esim.phoneNumber);
     _esimRegionCtrl = TextEditingController(text: esim.region);
@@ -222,19 +225,6 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
       text: esim.keepAliveCycleDays.toString(),
     );
     _esimStatus = esim.status.isEmpty ? '使用中' : esim.status;
-
-    final app = item?.appIdentityDetails ?? const AppIdentityDetails();
-    _appNameCtrl = TextEditingController(text: app.appName);
-    _appAccIdCtrl = TextEditingController(text: app.accountId);
-    _appRegionCtrl = TextEditingController(text: app.region);
-    _appEmailCtrl = TextEditingController(text: app.email);
-    _appPhoneCtrl = TextEditingController(text: app.phone);
-    _appPassCtrl = TextEditingController(text: app.password);
-    _appTotpCtrl = TextEditingController(text: app.totpSecret);
-    _appOauthCtrl = TextEditingController(text: app.oauthProvider);
-    _appSubCtrl = TextEditingController(text: app.subscriptionInfo);
-    _appRenewalCtrl = TextEditingController(text: app.renewalDate);
-    _appDeviceCtrl = TextEditingController(text: app.deviceNote);
 
     final dev = item?.developerKeyDetails ?? const DeveloperKeyDetails();
     _devKeyType = dev.keyType.isEmpty ? 'API Key / Token' : dev.keyType;
@@ -289,6 +279,12 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
       _accTotpCtrl,
       _accRecoveryCtrl,
       _accLoginMethodCtrl,
+      _accAppNameCtrl,
+      _accRegionCtrl,
+      _accOauthCtrl,
+      _accSubCtrl,
+      _accRenewalCtrl,
+      _accDeviceCtrl,
       _cardBankCtrl,
       _cardHolderCtrl,
       _cardNumberCtrl,
@@ -316,17 +312,6 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
       _esimRuleCtrl,
       _esimLastCheckCtrl,
       _esimCycleDaysCtrl,
-      _appNameCtrl,
-      _appAccIdCtrl,
-      _appRegionCtrl,
-      _appEmailCtrl,
-      _appPhoneCtrl,
-      _appPassCtrl,
-      _appTotpCtrl,
-      _appOauthCtrl,
-      _appSubCtrl,
-      _appRenewalCtrl,
-      _appDeviceCtrl,
       _devProviderCtrl,
       _devEndpointCtrl,
       _devAccessKeyIdCtrl,
@@ -413,8 +398,8 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
     setState(() => _esimLpaCtrl.text = built);
   }
 
-  Future<void> _addCustomFieldDialog() async {
-    final labelCtrl = TextEditingController();
+  Future<void> _addCustomFieldDialog({String? initialLabel}) async {
+    final labelCtrl = TextEditingController(text: initialLabel ?? '');
     final valCtrl = TextEditingController();
     var isSensitive = false;
 
@@ -486,6 +471,12 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
           totpSecret: _accTotpCtrl.text.trim(),
           recoveryCodes: _accRecoveryCtrl.text.trim(),
           loginMethod: _accLoginMethodCtrl.text.trim(),
+          appName: _accAppNameCtrl.text.trim(),
+          region: _accRegionCtrl.text.trim(),
+          oauthProvider: _accOauthCtrl.text.trim(),
+          subscriptionInfo: _accSubCtrl.text.trim(),
+          renewalDate: _accRenewalCtrl.text.trim(),
+          deviceNote: _accDeviceCtrl.text.trim(),
         ).toMap();
       case AssetCategory.bankCard:
         return BankCardDetails(
@@ -504,22 +495,26 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
           boundPhone: _cardPhoneCtrl.text.trim(),
         ).toMap();
       case AssetCategory.esim:
-        final lpa = _esimLpaCtrl.text.trim().isNotEmpty
-            ? _esimLpaCtrl.text.trim()
-            : EsimUtils.buildLpaString(
-                smdpAddress: _esimSmdpCtrl.text,
-                activationCode: _esimActCtrl.text,
-                confirmationCode: _esimConfCtrl.text,
-              );
+        final isPhysical = _esimSimType == '普通 SIM';
+        final lpa = isPhysical
+            ? ''
+            : (_esimLpaCtrl.text.trim().isNotEmpty
+                ? _esimLpaCtrl.text.trim()
+                : EsimUtils.buildLpaString(
+                    smdpAddress: _esimSmdpCtrl.text,
+                    activationCode: _esimActCtrl.text,
+                    confirmationCode: _esimConfCtrl.text,
+                  ));
         return EsimDetails(
+          simType: _esimSimType,
           provider: _esimProviderCtrl.text.trim(),
           phoneNumber: _esimPhoneCtrl.text.trim(),
           region: _esimRegionCtrl.text.trim(),
           iccid: _esimIccidCtrl.text.trim(),
-          eid: _esimEidCtrl.text.trim(),
-          smdpAddress: _esimSmdpCtrl.text.trim(),
-          activationCode: _esimActCtrl.text.trim(),
-          confirmationCode: _esimConfCtrl.text.trim(),
+          eid: isPhysical ? '' : _esimEidCtrl.text.trim(),
+          smdpAddress: isPhysical ? '' : _esimSmdpCtrl.text.trim(),
+          activationCode: isPhysical ? '' : _esimActCtrl.text.trim(),
+          confirmationCode: isPhysical ? '' : _esimConfCtrl.text.trim(),
           lpaString: lpa,
           pin: _esimPinCtrl.text.trim(),
           puk: _esimPukCtrl.text.trim(),
@@ -530,20 +525,6 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
           keepAliveCycleDays:
               int.tryParse(_esimCycleDaysCtrl.text.trim()) ?? 180,
           status: _esimStatus,
-        ).toMap();
-      case AssetCategory.appIdentity:
-        return AppIdentityDetails(
-          appName: _appNameCtrl.text.trim(),
-          accountId: _appAccIdCtrl.text.trim(),
-          region: _appRegionCtrl.text.trim(),
-          email: _appEmailCtrl.text.trim(),
-          phone: _appPhoneCtrl.text.trim(),
-          password: _appPassCtrl.text,
-          totpSecret: _appTotpCtrl.text.trim(),
-          oauthProvider: _appOauthCtrl.text.trim(),
-          subscriptionInfo: _appSubCtrl.text.trim(),
-          renewalDate: _appRenewalCtrl.text.trim(),
-          deviceNote: _appDeviceCtrl.text.trim(),
         ).toMap();
       case AssetCategory.developerKey:
         return DeveloperKeyDetails(
@@ -632,6 +613,7 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
         customIconPackage: _customIconPackage,
         customIconLabel: _customIconLabel,
         presetIconKey: _presetIconKey,
+        presetIconColorValue: _presetIconColorValue,
         createdAt: widget.editingItem?.createdAt ?? now,
         updatedAt: now,
       );
@@ -661,6 +643,7 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
       context,
       hasCustomIcon: _customIconBase64 != null || _presetIconKey != null,
       accentColor: _category.accentColor,
+      initialPresetColorValue: _presetIconColorValue,
     );
     if (result == null || !mounted) return;
 
@@ -670,19 +653,22 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
         _customIconPackage = null;
         _customIconLabel = null;
         _presetIconKey = null;
+        _presetIconColorValue = null;
       } else {
         _customIconBase64 = result.iconBase64;
         _customIconPackage = result.packageName;
         _customIconLabel = result.appName;
         _presetIconKey = result.presetIconKey;
+        _presetIconColorValue =
+            result.presetIconKey != null ? result.presetColorValue : null;
         final appName = result.appName?.trim() ?? '';
         if (result.iconBase64 != null && appName.isNotEmpty) {
           if (_titleCtrl.text.trim().isEmpty) {
             _titleCtrl.text = appName;
           }
-          if (_category == AssetCategory.appIdentity &&
-              _appNameCtrl.text.trim().isEmpty) {
-            _appNameCtrl.text = appName;
+          if (_category == AssetCategory.account &&
+              _accAppNameCtrl.text.trim().isEmpty) {
+            _accAppNameCtrl.text = appName;
           }
         }
       }
@@ -763,6 +749,7 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
                                 category: _category,
                                 customIconBase64: _customIconBase64,
                                 presetIconKey: _presetIconKey,
+                                presetIconColorValue: _presetIconColorValue,
                                 size: 54,
                                 borderRadius: 14,
                               ),
@@ -838,6 +825,7 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
                               _customIconPackage = null;
                               _customIconLabel = null;
                               _presetIconKey = null;
+                              _presetIconColorValue = null;
                             }),
                             icon: const Icon(Icons.restart_alt_rounded,
                                 size: 20),
@@ -930,17 +918,42 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
                       children: [
                         const Expanded(
                           child: Text(
-                            '自定义字段',
+                            '自定义字段 / 参数段',
                             style: TextStyle(fontWeight: FontWeight.w600),
                           ),
                         ),
                         TextButton.icon(
-                          onPressed: _addCustomFieldDialog,
+                          onPressed: () => _addCustomFieldDialog(),
                           icon: const Icon(Icons.add_rounded, size: 18),
                           label: const Text('添加字段'),
                         ),
                       ],
                     ),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: const [
+                        '会员方案',
+                        '续费日期',
+                        '登录区服',
+                        '登录设备',
+                        '绑定邮箱',
+                      ]
+                          .map(
+                            (preset) => ActionChip(
+                              visualDensity: VisualDensity.compact,
+                              avatar: const Icon(Icons.add_rounded, size: 14),
+                              label: Text(
+                                preset,
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              onPressed: () =>
+                                  _addCustomFieldDialog(initialLabel: preset),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                    if (_customFields.isNotEmpty) const SizedBox(height: 6),
                     ..._customFields.map(
                       (cf) => ListTile(
                         dense: true,
@@ -1221,15 +1234,11 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
     final seen = <String>{};
     final out = <({String value, String source})>[];
     for (final item in widget.controller.activeItems) {
-      String? email;
       if (item.category == AssetCategory.account) {
-        email = item.accountDetails.email;
-      } else if (item.category == AssetCategory.appIdentity) {
-        email = item.appIdentityDetails.email;
-      }
-      final trimmed = email?.trim() ?? '';
-      if (trimmed.isNotEmpty && seen.add(trimmed)) {
-        out.add((value: trimmed, source: item.title));
+        final trimmed = item.accountDetails.email.trim();
+        if (trimmed.isNotEmpty && seen.add(trimmed)) {
+          out.add((value: trimmed, source: item.title));
+        }
       }
     }
     return out;
@@ -1239,16 +1248,23 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
     final seen = <String>{};
     final out = <({String value, String source})>[];
     for (final item in widget.controller.activeItems) {
+      if (item.category == AssetCategory.esim) {
+        final d = item.esimDetails;
+        final trimmed = d.phoneNumber.trim();
+        if (trimmed.isNotEmpty && seen.add(trimmed)) {
+          out.add((value: trimmed, source: '${item.title} (${d.simType})'));
+        }
+      }
+    }
+    for (final item in widget.controller.activeItems) {
       String? phone;
       switch (item.category) {
         case AssetCategory.esim:
-          phone = item.esimDetails.phoneNumber;
+          phone = null;
         case AssetCategory.account:
           phone = item.accountDetails.phone;
         case AssetCategory.bankCard:
           phone = item.bankCardDetails.boundPhone;
-        case AssetCategory.appIdentity:
-          phone = item.appIdentityDetails.phone;
         case AssetCategory.developerKey:
         case AssetCategory.identityDoc:
         case AssetCategory.certificate:
@@ -1478,6 +1494,59 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
               maxLines: 2,
               decoration: const InputDecoration(labelText: '恢复备用码'),
             ),
+            const SizedBox(height: 16),
+            const Text(
+              '会员与扩展参数（可选）',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _accAppNameCtrl,
+                    decoration: const InputDecoration(labelText: '应用 / 平台名称'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextFormField(
+                    controller: _accRegionCtrl,
+                    decoration: const InputDecoration(labelText: '区域 / 区服'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _accOauthCtrl,
+              decoration: const InputDecoration(
+                labelText: '第三方登录方式（如：Google / Apple 登录）',
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _accSubCtrl,
+                    decoration: const InputDecoration(labelText: '会员订阅方案'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextFormField(
+                    controller: _accRenewalCtrl,
+                    decoration: const InputDecoration(labelText: '续费日期'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _accDeviceCtrl,
+              decoration: const InputDecoration(labelText: '登录设备备注'),
+            ),
           ],
         );
 
@@ -1634,11 +1703,33 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
         );
 
       case AssetCategory.esim:
+        final isEsim = _esimSimType == 'eSIM';
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('虚拟 eSIM 与保号信息',
+            const Text('SIM 卡与保号信息',
                 style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+            const SizedBox(height: 12),
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment<String>(
+                  value: '普通 SIM',
+                  icon: Icon(Icons.sim_card_outlined, size: 17),
+                  label: Text('普通 SIM'),
+                ),
+                ButtonSegment<String>(
+                  value: 'eSIM',
+                  icon: Icon(Icons.sim_card_download_outlined, size: 17),
+                  label: Text('eSIM'),
+                ),
+              ],
+              selected: <String>{_esimSimType},
+              onSelectionChanged: (selection) {
+                if (selection.isNotEmpty) {
+                  setState(() => _esimSimType = selection.first);
+                }
+              },
+            ),
             const SizedBox(height: 12),
             Row(
               children: [
@@ -1684,50 +1775,53 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
               controller: _esimIccidCtrl,
               decoration: const InputDecoration(labelText: 'ICCID'),
             ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _esimEidCtrl,
-              decoration: const InputDecoration(labelText: 'EID（所属设备）'),
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _esimLpaCtrl,
-              decoration: const InputDecoration(
-                labelText: 'LPA 字符串 (LPA:1\$SM-DP+\$激活码)',
+            if (isEsim) ...[
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _esimEidCtrl,
+                decoration: const InputDecoration(labelText: 'EID（所属设备）'),
               ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: _parseLpa,
-                  icon: const Icon(Icons.call_split_rounded, size: 17),
-                  label: const Text('解析 LPA 填充下方'),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _esimLpaCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'LPA 字符串 (LPA:1\$SM-DP+\$激活码)',
                 ),
-                OutlinedButton.icon(
-                  onPressed: _buildLpa,
-                  icon: const Icon(Icons.merge_rounded, size: 17),
-                  label: const Text('合成 LPA 字符串'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _esimSmdpCtrl,
-              decoration: const InputDecoration(labelText: 'SM-DP+ 服务器地址'),
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _esimActCtrl,
-              decoration: const InputDecoration(labelText: '激活码 (Matching ID)'),
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _esimConfCtrl,
-              decoration: const InputDecoration(labelText: '确认码（可选）'),
-            ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _parseLpa,
+                    icon: const Icon(Icons.call_split_rounded, size: 17),
+                    label: const Text('解析 LPA 填充下方'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _buildLpa,
+                    icon: const Icon(Icons.merge_rounded, size: 17),
+                    label: const Text('合成 LPA 字符串'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _esimSmdpCtrl,
+                decoration: const InputDecoration(labelText: 'SM-DP+ 服务器地址'),
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _esimActCtrl,
+                decoration:
+                    const InputDecoration(labelText: '激活码 (Matching ID)'),
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _esimConfCtrl,
+                decoration: const InputDecoration(labelText: '确认码（可选）'),
+              ),
+            ],
             const SizedBox(height: 10),
             Row(
               children: [
@@ -1794,132 +1888,6 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
                   icon: const Icon(Icons.calendar_today_rounded, size: 18),
                 ),
               ),
-            ),
-          ],
-        );
-
-      case AssetCategory.appIdentity:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('应用与服务账号信息',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _appNameCtrl,
-                    decoration: const InputDecoration(labelText: '应用 / 平台名称'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextFormField(
-                    controller: _appRegionCtrl,
-                    decoration: const InputDecoration(labelText: '区域 / 区服'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _appAccIdCtrl,
-              decoration: const InputDecoration(labelText: '应用账号 / Handle'),
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _appEmailCtrl,
-              keyboardType: TextInputType.emailAddress,
-              decoration: InputDecoration(
-                labelText: '绑定邮箱',
-                suffixIcon: _buildQuickPickSuffix(
-                  title: '邮箱',
-                  options: _collectExistingEmails(),
-                  target: _appEmailCtrl,
-                  icon: Icons.alternate_email_rounded,
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _appPhoneCtrl,
-              keyboardType: TextInputType.phone,
-              decoration: InputDecoration(
-                labelText: '绑定手机号',
-                suffixIcon: _buildQuickPickSuffix(
-                  title: '手机号',
-                  options: _collectExistingPhones(),
-                  target: _appPhoneCtrl,
-                  icon: Icons.phone_iphone_rounded,
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _appPassCtrl,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: '密码（若使用第三方授权可留空）',
-                suffixIcon: IconButton(
-                  tooltip: '生成强密码',
-                  onPressed: () async {
-                    final generated = await showPasswordGeneratorSheet(context);
-                    if (generated != null) {
-                      setState(() => _appPassCtrl.text = generated);
-                    }
-                  },
-                  icon: const Icon(Icons.auto_fix_high_rounded),
-                ),
-              ),
-            ),
-            _buildPasswordAuditHint(
-              _appPassCtrl.text,
-              [
-                _titleCtrl.text,
-                _subtitleCtrl.text,
-                _appNameCtrl.text,
-                _appAccIdCtrl.text,
-                _appEmailCtrl.text,
-                _appPhoneCtrl.text,
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _appTotpCtrl,
-              decoration: const InputDecoration(
-                labelText: '2FA TOTP 密钥 / otpauth:// 链接',
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _appOauthCtrl,
-              decoration: const InputDecoration(
-                labelText: '第三方登录方式（如：Google / Apple 登录）',
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _appSubCtrl,
-                    decoration: const InputDecoration(labelText: '会员订阅方案'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextFormField(
-                    controller: _appRenewalCtrl,
-                    decoration: const InputDecoration(labelText: '续费日期'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _appDeviceCtrl,
-              decoration: const InputDecoration(labelText: '登录设备备注'),
             ),
           ],
         );

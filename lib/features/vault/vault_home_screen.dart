@@ -621,13 +621,6 @@ class _AssetGridCard extends StatelessWidget {
             sensitive: true,
           );
         }
-      case AssetCategory.appIdentity:
-        final app = item.appIdentityDetails;
-        if (app.password.isNotEmpty) {
-          quickCopy = (label: '密码', value: app.password, sensitive: true);
-        } else if (app.accountId.isNotEmpty) {
-          quickCopy = (label: '账号', value: app.accountId, sensitive: false);
-        }
       case AssetCategory.developerKey:
         final dev = item.developerKeyDetails;
         if (dev.secretKey.isNotEmpty) {

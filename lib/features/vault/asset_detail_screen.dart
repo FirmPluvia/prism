@@ -742,6 +742,38 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
             leadingIcon: Icons.restore_page_outlined,
             autoClearClipboard: autoClear,
           ),
+          SecretFieldTile(
+            label: '应用 / 服务名称',
+            value: d.appName,
+            leadingIcon: Icons.apps_rounded,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '区域 / 区服',
+            value: d.region,
+            leadingIcon: Icons.public_rounded,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '第三方授权登录方式',
+            value: d.oauthProvider,
+            leadingIcon: Icons.verified_user_outlined,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '会员方案 / 续费周期',
+            value: [d.subscriptionInfo, d.renewalDate]
+                .where((e) => e.isNotEmpty)
+                .join(' · '),
+            leadingIcon: Icons.workspace_premium_outlined,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
+            label: '登录设备备注',
+            value: d.deviceNote,
+            leadingIcon: Icons.devices_outlined,
+            autoClearClipboard: autoClear,
+          ),
         ];
 
       case AssetCategory.bankCard:
@@ -824,6 +856,11 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
               );
         return [
           SecretFieldTile(
+            label: '卡类型',
+            value: d.simType,
+            autoClearClipboard: autoClear,
+          ),
+          SecretFieldTile(
             label: '运营商',
             value: d.provider,
             autoClearClipboard: autoClear,
@@ -847,44 +884,49 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
             monospace: true,
             autoClearClipboard: autoClear,
           ),
-          SecretFieldTile(
-            label: 'EID',
-            value: d.eid,
-            isSensitive: true,
-            globalMask: mask,
-            monospace: true,
-            autoClearClipboard: autoClear,
-          ),
-          SecretFieldTile(
-            label: 'SM-DP+ 地址',
-            value: d.smdpAddress,
-            monospace: true,
-            autoClearClipboard: autoClear,
-          ),
-          SecretFieldTile(
-            label: '激活码 (Activation Code)',
-            value: d.activationCode,
-            isSensitive: true,
-            globalMask: mask,
-            monospace: true,
-            autoClearClipboard: autoClear,
-          ),
-          SecretFieldTile(
-            label: '确认码 (Confirmation Code)',
-            value: d.confirmationCode,
-            isSensitive: true,
-            globalMask: mask,
-            monospace: true,
-            autoClearClipboard: autoClear,
-          ),
-          SecretFieldTile(
-            label: 'LPA 完整激活串',
-            value: lpa,
-            isSensitive: true,
-            globalMask: mask,
-            monospace: true,
-            autoClearClipboard: autoClear,
-          ),
+          if (!d.isPhysicalSim || d.eid.isNotEmpty)
+            SecretFieldTile(
+              label: 'EID',
+              value: d.eid,
+              isSensitive: true,
+              globalMask: mask,
+              monospace: true,
+              autoClearClipboard: autoClear,
+            ),
+          if (!d.isPhysicalSim || d.smdpAddress.isNotEmpty)
+            SecretFieldTile(
+              label: 'SM-DP+ 地址',
+              value: d.smdpAddress,
+              monospace: true,
+              autoClearClipboard: autoClear,
+            ),
+          if (!d.isPhysicalSim || d.activationCode.isNotEmpty)
+            SecretFieldTile(
+              label: '激活码 (Activation Code)',
+              value: d.activationCode,
+              isSensitive: true,
+              globalMask: mask,
+              monospace: true,
+              autoClearClipboard: autoClear,
+            ),
+          if (!d.isPhysicalSim || d.confirmationCode.isNotEmpty)
+            SecretFieldTile(
+              label: '确认码 (Confirmation Code)',
+              value: d.confirmationCode,
+              isSensitive: true,
+              globalMask: mask,
+              monospace: true,
+              autoClearClipboard: autoClear,
+            ),
+          if (!d.isPhysicalSim || lpa.isNotEmpty)
+            SecretFieldTile(
+              label: 'LPA 完整激活串',
+              value: lpa,
+              isSensitive: true,
+              globalMask: mask,
+              monospace: true,
+              autoClearClipboard: autoClear,
+            ),
           SecretFieldTile(
             label: 'PIN 码',
             value: d.pin,
@@ -917,61 +959,6 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
               if (d.lastKeepAliveDate.isNotEmpty) '上次 ${d.lastKeepAliveDate}',
               if (d.expiryDate.isNotEmpty) '截止 ${d.expiryDate}',
             ].join('  ·  '),
-            autoClearClipboard: autoClear,
-          ),
-        ];
-
-      case AssetCategory.appIdentity:
-        final d = item.appIdentityDetails;
-        return [
-          SecretFieldTile(
-            label: '应用 / 服务名称',
-            value: d.appName,
-            autoClearClipboard: autoClear,
-          ),
-          SecretFieldTile(
-            label: '账号 / ID',
-            value: d.accountId,
-            autoClearClipboard: autoClear,
-          ),
-          SecretFieldTile(
-            label: '区域 / 区服',
-            value: d.region,
-            autoClearClipboard: autoClear,
-          ),
-          SecretFieldTile(
-            label: '注册邮箱',
-            value: d.email,
-            autoClearClipboard: autoClear,
-          ),
-          SecretFieldTile(
-            label: '绑定手机号',
-            value: d.phone,
-            autoClearClipboard: autoClear,
-          ),
-          SecretFieldTile(
-            label: '密码',
-            value: d.password,
-            isSensitive: true,
-            globalMask: mask,
-            monospace: true,
-            autoClearClipboard: autoClear,
-          ),
-          SecretFieldTile(
-            label: '第三方授权登录方式',
-            value: d.oauthProvider,
-            autoClearClipboard: autoClear,
-          ),
-          SecretFieldTile(
-            label: '订阅方案 / 续费周期',
-            value: [d.subscriptionInfo, d.renewalDate]
-                .where((e) => e.isNotEmpty)
-                .join(' · '),
-            autoClearClipboard: autoClear,
-          ),
-          SecretFieldTile(
-            label: '登录设备备注',
-            value: d.deviceNote,
             autoClearClipboard: autoClear,
           ),
         ];

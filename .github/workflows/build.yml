@@ -44,6 +44,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
       - uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
@@ -71,7 +72,7 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
       - name: Build arm64-v8a release APK
-        run: flutter build apk --release --target-platform android-arm64
+        run: flutter build apk --release --target-platform android-arm64 --no-pub
       - name: Stage arm64-v8a artifact
         run: |
           mkdir -p dist/android

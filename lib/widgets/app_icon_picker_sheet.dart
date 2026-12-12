@@ -14,6 +14,7 @@ class AppIconPickResult {
   final String? packageName;
   final String? appName;
   final String? presetIconKey;
+  final int? presetColorValue;
   final bool cleared;
 
   const AppIconPickResult({
@@ -21,6 +22,7 @@ class AppIconPickResult {
     this.packageName,
     this.appName,
     this.presetIconKey,
+    this.presetColorValue,
     this.cleared = false,
   });
 }
@@ -30,6 +32,7 @@ Future<AppIconPickResult?> showAppIconPickerSheet(
   InstalledAppsService? service,
   bool hasCustomIcon = false,
   Color? accentColor,
+  int? initialPresetColorValue,
 }) {
   return showModalBottomSheet<AppIconPickResult>(
     context: context,
@@ -39,6 +42,7 @@ Future<AppIconPickResult?> showAppIconPickerSheet(
       service: service ?? InstalledAppsService.instance,
       hasCustomIcon: hasCustomIcon,
       accentColor: accentColor,
+      initialPresetColorValue: initialPresetColorValue,
     ),
   );
 }
@@ -47,11 +51,13 @@ class _AppIconPickerSheet extends StatefulWidget {
   final InstalledAppsService service;
   final bool hasCustomIcon;
   final Color? accentColor;
+  final int? initialPresetColorValue;
 
   const _AppIconPickerSheet({
     required this.service,
     required this.hasCustomIcon,
     this.accentColor,
+    this.initialPresetColorValue,
   });
 
   @override
@@ -59,14 +65,28 @@ class _AppIconPickerSheet extends StatefulWidget {
 }
 
 class _AppIconPickerSheetState extends State<_AppIconPickerSheet> {
+  static const List<int?> _presetColorChoices = <int?>[
+    null, // 默认分类色
+    0xFF2563EB,
+    0xFF0891B2,
+    0xFF7C3AED,
+    0xFF059669,
+    0xFFD97706,
+    0xFFE11D48,
+    0xFF0EA5E9,
+    0xFF475569,
+  ];
+
   final _searchCtrl = TextEditingController();
   late _PickerTab _tab;
   late Future<List<InstalledAppInfo>> _appsFuture;
+  int? _selectedPresetColorValue;
   bool _picking = false;
 
   @override
   void initState() {
     super.initState();
+    _selectedPresetColorValue = widget.initialPresetColorValue;
     _tab = widget.service.isSupported
         ? _PickerTab.installedApps
         : _PickerTab.presetSymbols;
@@ -108,6 +128,7 @@ class _AppIconPickerSheetState extends State<_AppIconPickerSheet> {
       AppIconPickResult(
         presetIconKey: option.key,
         appName: option.label,
+        presetColorValue: _selectedPresetColorValue,
       ),
     );
   }
@@ -195,6 +216,9 @@ class _AppIconPickerSheetState extends State<_AppIconPickerSheet> {
   }
 
   Widget _buildPresetGrid(Color accent, ColorScheme scheme) {
+    final effectiveAccent = _selectedPresetColorValue != null
+        ? Color(_selectedPresetColorValue!)
+        : accent;
     final q = _searchCtrl.text.trim().toLowerCase();
     final filtered = q.isEmpty
         ? PresetIcons.all
@@ -204,57 +228,118 @@ class _AppIconPickerSheetState extends State<_AppIconPickerSheet> {
                 e.key.toLowerCase().contains(q))
             .toList();
 
-    if (filtered.isEmpty) {
-      return Center(
-        child: Text(
-          '没有匹配的简约图标',
-          style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13.5),
-        ),
-      );
-    }
-
-    return GridView.builder(
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 92,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 8,
-        childAspectRatio: 0.9,
-      ),
-      itemCount: filtered.length,
-      itemBuilder: (_, index) {
-        final opt = filtered[index];
-        return InkWell(
-          onTap: () => _selectPreset(opt),
-          borderRadius: BorderRadius.circular(14),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(13),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: 36,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: _presetColorChoices.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (_, index) {
+              final value = _presetColorChoices[index];
+              final selected = _selectedPresetColorValue == value;
+              final swatchColor = value != null ? Color(value) : accent;
+              return InkWell(
+                onTap: () => setState(() => _selectedPresetColorValue = value),
+                borderRadius: BorderRadius.circular(18),
+                child: Tooltip(
+                  message: value == null ? '默认分类色' : '自定义色彩',
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: swatchColor.withValues(alpha: selected ? 0.22 : 0.12),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: selected
+                            ? swatchColor
+                            : swatchColor.withValues(alpha: 0.35),
+                        width: selected ? 2 : 1,
+                      ),
+                    ),
+                    child: Center(
+                      child: Container(
+                        width: 16,
+                        height: 16,
+                        decoration: BoxDecoration(
+                          color: swatchColor,
+                          shape: BoxShape.circle,
+                        ),
+                        child: selected
+                            ? const Icon(
+                                Icons.check_rounded,
+                                size: 11,
+                                color: Colors.white,
+                              )
+                            : null,
+                      ),
+                    ),
                   ),
-                  child: Icon(opt.icon, color: accent, size: 24),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  opt.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
+              );
+            },
           ),
-        );
-      },
+        ),
+        const SizedBox(height: 10),
+        Expanded(
+          child: filtered.isEmpty
+              ? Center(
+                  child: Text(
+                    '没有匹配的简约图标',
+                    style:
+                        TextStyle(color: scheme.onSurfaceVariant, fontSize: 13.5),
+                  ),
+                )
+              : GridView.builder(
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 92,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 8,
+                    childAspectRatio: 0.9,
+                  ),
+                  itemCount: filtered.length,
+                  itemBuilder: (_, index) {
+                    final opt = filtered[index];
+                    return InkWell(
+                      onTap: () => _selectPreset(opt),
+                      borderRadius: BorderRadius.circular(14),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 4, vertical: 6),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 46,
+                              height: 46,
+                              decoration: BoxDecoration(
+                                color: effectiveAccent.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(13),
+                              ),
+                              child: Icon(opt.icon,
+                                  color: effectiveAccent, size: 24),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              opt.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 

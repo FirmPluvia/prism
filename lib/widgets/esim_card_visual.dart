@@ -102,15 +102,42 @@ class EsimCardVisual extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      esim.provider.isEmpty ? '虚拟 eSIM' : esim.provider,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16.5,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            esim.provider.isEmpty
+                                ? (esim.isPhysicalSim ? '普通 SIM 卡' : '虚拟 eSIM')
+                                : esim.provider,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            esim.simType,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -148,7 +175,7 @@ class EsimCardVisual extends StatelessWidget {
             GestureDetector(
               onTap: () => ClipboardHelper.copyText(
                 context,
-                label: 'eSIM 号码',
+                label: 'SIM 号码',
                 value: esim.phoneNumber,
                 isSensitive: false,
                 autoClear: autoClearClipboard,

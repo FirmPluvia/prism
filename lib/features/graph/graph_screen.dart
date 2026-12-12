@@ -537,7 +537,7 @@ class _GraphScreenState extends State<GraphScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                '添加账号、银行卡或 eSIM 并建立关联后，即可在此直观查看影响范围。',
+                '添加账号、银行卡或 SIM 卡并建立关联后，即可在此直观查看影响范围。',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
               ),
