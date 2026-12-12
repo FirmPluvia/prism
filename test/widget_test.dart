@@ -136,6 +136,8 @@ void main() {
     expect(find.text('外观与液态玻璃'), findsOneWidget);
     expect(find.text('安全与隐私策略'), findsOneWidget);
     expect(find.text('离线加密备份与恢复 (.prism)'), findsOneWidget);
+    expect(find.text('关于棱镜'), findsOneWidget);
+    expect(find.text('github.com/FirmPluvia/prism'), findsOneWidget);
     expect(find.text('示例数据'), findsOneWidget);
 
     // Toggle sample data ON, then OFF, then ON again from Settings bottom switch
@@ -201,6 +203,7 @@ void main() {
     await tester.tap(find.text('安全工具').first);
     await tester.pumpAndSettle();
     expect(find.text('保险库安全与保号体检'), findsOneWidget);
+    expect(find.text('2FA 动态验证码总览'), findsNothing);
     expect(find.text('进入 2FA 动态授权页'), findsOneWidget);
 
     await tester.tap(find.text('进入 2FA 动态授权页'));
@@ -244,8 +247,8 @@ void main() {
     await tester.tap(find.text('新增资产'));
     await tester.pumpAndSettle();
 
-    expect(find.text('快速模板（可选）'), findsOneWidget);
-    expect(find.text('美区 Apple ID'), findsOneWidget);
+    expect(find.text('快速模板（可选）'), findsNothing);
+    expect(find.text('其他参数'), findsOneWidget);
     expect(find.byIcon(Icons.qr_code_scanner_rounded), findsOneWidget);
     expect(find.text('开发密钥'), findsWidgets);
     expect(find.text('证件'), findsWidgets);

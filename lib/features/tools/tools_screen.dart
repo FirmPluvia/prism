@@ -8,7 +8,6 @@ import '../../core/utils/card_utils.dart';
 import '../../core/utils/esim_utils.dart';
 import '../../widgets/asset_avatar.dart';
 import '../../widgets/password_generator_sheet.dart';
-import '../../widgets/totp_code_card.dart';
 import '../vault/asset_detail_screen.dart';
 import 'totp_authenticator_screen.dart';
 
@@ -186,8 +185,8 @@ class ToolsScreen extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           totpItems.isEmpty
-                              ? '集中查看与搜索所有 TOTP 实时验证码'
-                              : '共 ${totpItems.length} 项实时动态令牌，点击一键查看并复制',
+                              ? '2FA 动态授权'
+                              : '${totpItems.length} 项实时动态令牌',
                           style: TextStyle(
                             fontSize: 12.5,
                             color: scheme.onSurfaceVariant,
@@ -208,7 +207,7 @@ class ToolsScreen extends StatelessWidget {
         ),
         const SizedBox(height: 14),
 
-        // Expiring eSIMs, Bank Cards & Developer Keys
+        // Expiring SIMs, Bank Cards & Developer Keys
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -222,7 +221,7 @@ class ToolsScreen extends StatelessWidget {
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'eSIM 保号、银行卡与开发密钥到期提醒',
+                        '到期与保号提醒',
                         style:
                             TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                       ),
@@ -234,7 +233,7 @@ class ToolsScreen extends StatelessWidget {
                     expiringCards.isEmpty &&
                     expiringKeys.isEmpty)
                   Text(
-                    '未来 30 天内无 eSIM 保号或开发密钥到期，未来 60 天内无银行卡到期。',
+                    '近期无到期或保号预警',
                     style: TextStyle(
                       fontSize: 13,
                       color: scheme.onSurfaceVariant,
@@ -355,7 +354,7 @@ class ToolsScreen extends StatelessWidget {
                 const SizedBox(height: 10),
                 if (weakAudits.isEmpty && reusedGroups.isEmpty)
                   Text(
-                    '未发现弱密码或跨账号重复密码，干得漂亮！',
+                    '密码健康状态良好',
                     style: TextStyle(
                       fontSize: 13,
                       color: scheme.onSurfaceVariant,
@@ -460,58 +459,6 @@ class ToolsScreen extends StatelessWidget {
                     ),
                   ],
                 ],
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // 2FA Authenticator Hub
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.security_rounded,
-                        color: PrismColors.emeraldAccent, size: 20),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        '2FA 动态验证码总览',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w700, fontSize: 15),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => _openTotpAuthenticator(context),
-                      child: const Text('授权页'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                if (totpItems.isEmpty)
-                  Text(
-                    '尚无配置 TOTP 密钥的账号或应用。在编辑账号时填入 TOTP 密钥即可在此实时生成验证码。',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  )
-                else
-                  ...totpItems.map(
-                    (item) => Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: TotpCodeCard(
-                        secretOrUri: item.totpSecret!,
-                        title: item.title,
-                        privacyMask: ctrl.privacyMaskEnabled,
-                        autoClearClipboard: ctrl.prefs.autoClearClipboard,
-                      ),
-                    ),
-                  ),
               ],
             ),
           ),

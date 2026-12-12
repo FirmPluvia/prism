@@ -9,7 +9,6 @@ import '../../core/models/custom_field.dart';
 import '../../core/models/vault_item.dart';
 import '../../core/services/qr_decode_service.dart';
 import '../../core/state/vault_controller.dart';
-import '../../core/utils/asset_templates.dart';
 import '../../core/utils/card_utils.dart';
 import '../../core/utils/esim_utils.dart';
 import '../../widgets/app_icon_picker_sheet.dart';
@@ -677,59 +676,6 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
     });
   }
 
-  void _applyTemplate(AssetTemplate tpl) {
-    setState(() {
-      _category = tpl.category;
-      if (_titleCtrl.text.trim().isEmpty) {
-        _titleCtrl.text = tpl.defaultTitle;
-      }
-      if (_subtitleCtrl.text.trim().isEmpty && tpl.defaultSubtitle.isNotEmpty) {
-        _subtitleCtrl.text = tpl.defaultSubtitle;
-      }
-      if (_notesCtrl.text.trim().isEmpty && tpl.notes.isNotEmpty) {
-        _notesCtrl.text = tpl.notes;
-      }
-      for (final tag in tpl.tags) {
-        if (!_tags.contains(tag)) _tags.add(tag);
-      }
-
-      switch (tpl.category) {
-        case AssetCategory.account:
-          final d = AccountDetails.fromMap(tpl.details);
-          if (d.appName.isNotEmpty) _accAppNameCtrl.text = d.appName;
-          if (d.region.isNotEmpty) _accRegionCtrl.text = d.region;
-          if (d.loginMethod.isNotEmpty) _accLoginMethodCtrl.text = d.loginMethod;
-          if (d.website.isNotEmpty) _accSiteCtrl.text = d.website;
-        case AssetCategory.esim:
-          final d = EsimDetails.fromMap(tpl.details);
-          _esimSimType = d.simType == '普通 SIM' ? '普通 SIM' : 'eSIM';
-          if (d.keepAliveRule.isNotEmpty) _esimRuleCtrl.text = d.keepAliveRule;
-          _esimCycleDaysCtrl.text = d.keepAliveCycleDays.toString();
-          _esimStatus = d.status.isEmpty ? '使用中' : d.status;
-        case AssetCategory.bankCard:
-          final d = BankCardDetails.fromMap(tpl.details);
-          if (d.cardType.isNotEmpty) _cardType = d.cardType;
-          if (d.network.isNotEmpty) _cardNetwork = d.network;
-          if (d.currency.isNotEmpty) _cardCurrencyCtrl.text = d.currency;
-        case AssetCategory.developerKey:
-          final d = DeveloperKeyDetails.fromMap(tpl.details);
-          if (d.keyType.isNotEmpty) _devKeyType = d.keyType;
-          if (d.environment.isNotEmpty) _devEnv = d.environment;
-        case AssetCategory.identityDoc:
-          final d = IdentityDocDetails.fromMap(tpl.details);
-          if (d.docType.isNotEmpty) _docType = d.docType;
-        case AssetCategory.certificate:
-          final d = CertificateDetails.fromMap(tpl.details);
-          if (d.certType.isNotEmpty) _certType = d.certType;
-        case AssetCategory.custom:
-          break;
-      }
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('已套用「${tpl.name}」模板')),
-    );
-  }
-
   Future<void> _scanQrInto(
     TextEditingController target, {
     bool parseLpaAfter = false,
@@ -828,35 +774,6 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
           children: [
             if (!isEditing) ...[
-              const Text(
-                '快速模板（可选）',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                height: 36,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: AssetTemplate.all.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (_, index) {
-                    final tpl = AssetTemplate.all[index];
-                    return ActionChip(
-                      avatar: Icon(
-                        tpl.category.icon,
-                        size: 15,
-                        color: tpl.category.accentColor,
-                      ),
-                      label: Text(
-                        tpl.name,
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      onPressed: () => _applyTemplate(tpl),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 14),
               const Text(
                 '资产类型',
                 style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
@@ -1042,7 +959,6 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
                       controller: _titleCtrl,
                       decoration: const InputDecoration(
                         labelText: '资产名称 *',
-                        hintText: '例如：Google 主力邮箱 / Giffgaff 英国卡',
                       ),
                       validator: (v) =>
                           (v == null || v.trim().isEmpty) ? '请输入资产名称' : null,
@@ -1052,7 +968,6 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
                       controller: _subtitleCtrl,
                       decoration: const InputDecoration(
                         labelText: '副标题 / 简述（可选）',
-                        hintText: '留空将自动从核心字段提取摘要',
                       ),
                     ),
                   ],
@@ -1093,7 +1008,6 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
                             onSubmitted: (_) => _addTag(),
                             decoration: const InputDecoration(
                               labelText: '添加标签',
-                              hintText: '输入标签按回车，如：海外、主力',
                             ),
                           ),
                         ),
@@ -1182,7 +1096,6 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
                       maxLines: 3,
                       decoration: const InputDecoration(
                         labelText: '备注',
-                        hintText: '记录保号注意点、实名信息说明或使用提示...',
                       ),
                     ),
                   ],
@@ -1605,6 +1518,25 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
     );
   }
 
+  Widget _buildOtherParamsSection(List<Widget> children) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          childrenPadding: const EdgeInsets.only(top: 6),
+          initiallyExpanded: false,
+          title: const Text(
+            '其他参数',
+            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+          ),
+          children: children,
+        ),
+      ),
+    );
+  }
+
   Widget _buildCategoryFields() {
     switch (_category) {
       case AssetCategory.account:
@@ -1677,17 +1609,6 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
             ),
             const SizedBox(height: 10),
             TextFormField(
-              controller: _accSiteCtrl,
-              decoration: const InputDecoration(labelText: '登录网址 (URL)'),
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _accLoginMethodCtrl,
-              decoration: const InputDecoration(
-                  labelText: '登录方式（如：密码+TOTP / Passkey）'),
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
               controller: _accTotpCtrl,
               decoration: InputDecoration(
                 labelText: '2FA TOTP 密钥 / otpauth:// 链接',
@@ -1698,65 +1619,69 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _accRecoveryCtrl,
-              maxLines: 2,
-              decoration: const InputDecoration(labelText: '恢复备用码'),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              '会员与扩展参数（可选）',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _accAppNameCtrl,
-                    decoration: const InputDecoration(labelText: '应用 / 平台名称'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextFormField(
-                    controller: _accRegionCtrl,
-                    decoration: const InputDecoration(labelText: '区域 / 区服'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _accOauthCtrl,
-              decoration: const InputDecoration(
-                labelText: '第三方登录方式（如：Google / Apple 登录）',
+            _buildOtherParamsSection([
+              TextFormField(
+                controller: _accSiteCtrl,
+                decoration: const InputDecoration(labelText: '登录网址 (URL)'),
               ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _accSubCtrl,
-                    decoration: const InputDecoration(labelText: '会员订阅方案'),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _accLoginMethodCtrl,
+                decoration: const InputDecoration(labelText: '登录方式'),
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _accRecoveryCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(labelText: '恢复备用码'),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _accAppNameCtrl,
+                      decoration: const InputDecoration(labelText: '应用 / 平台名称'),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextFormField(
-                    controller: _accRenewalCtrl,
-                    decoration: const InputDecoration(labelText: '续费日期'),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _accRegionCtrl,
+                      decoration: const InputDecoration(labelText: '区域 / 区服'),
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _accDeviceCtrl,
-              decoration: const InputDecoration(labelText: '登录设备备注'),
-            ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _accOauthCtrl,
+                decoration: const InputDecoration(labelText: '第三方登录方式'),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _accSubCtrl,
+                      decoration: const InputDecoration(labelText: '会员订阅方案'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _accRenewalCtrl,
+                      decoration: const InputDecoration(labelText: '续费日期'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _accDeviceCtrl,
+                decoration: const InputDecoration(labelText: '登录设备备注'),
+              ),
+            ]),
           ],
         );
 
@@ -1853,62 +1778,63 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _cardCurrencyCtrl,
-                    decoration: const InputDecoration(labelText: '币种 (如 USD)'),
+            _buildOtherParamsSection([
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _cardCurrencyCtrl,
+                      decoration: const InputDecoration(labelText: '币种'),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextFormField(
-                    controller: _cardPinCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: '取现/交易 PIN'),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _cardPinCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: '取现/交易 PIN'),
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _cardStmtDayCtrl,
-                    decoration: const InputDecoration(labelText: '账单日'),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _cardStmtDayCtrl,
+                      decoration: const InputDecoration(labelText: '账单日'),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextFormField(
-                    controller: _cardDueDayCtrl,
-                    decoration: const InputDecoration(labelText: '还款日'),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _cardDueDayCtrl,
+                      decoration: const InputDecoration(labelText: '还款日'),
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _cardPhoneCtrl,
-              keyboardType: TextInputType.phone,
-              decoration: InputDecoration(
-                labelText: '银行预留手机号',
-                suffixIcon: _buildQuickPickSuffix(
-                  title: '手机号',
-                  options: _collectExistingPhones(),
-                  target: _cardPhoneCtrl,
-                  icon: Icons.phone_iphone_rounded,
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _cardPhoneCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: InputDecoration(
+                  labelText: '银行预留手机号',
+                  suffixIcon: _buildQuickPickSuffix(
+                    title: '手机号',
+                    options: _collectExistingPhones(),
+                    target: _cardPhoneCtrl,
+                    icon: Icons.phone_iphone_rounded,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _cardBillingCtrl,
-              decoration: const InputDecoration(labelText: '账单地址 (Billing Address)'),
-            ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _cardBillingCtrl,
+                decoration: const InputDecoration(labelText: '账单地址'),
+              ),
+            ]),
           ],
         );
 
@@ -1985,126 +1911,126 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
               controller: _esimIccidCtrl,
               decoration: const InputDecoration(labelText: 'ICCID'),
             ),
-            if (isEsim) ...[
-              const SizedBox(height: 10),
-              TextFormField(
-                controller: _esimEidCtrl,
-                decoration: const InputDecoration(labelText: 'EID（所属设备）'),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _esimLpaCtrl,
-                decoration: InputDecoration(
-                  labelText: 'LPA 字符串 (LPA:1\$SM-DP+\$激活码)',
-                  suffixIcon: IconButton(
-                    tooltip: '扫描或识别 eSIM 二维码',
-                    onPressed: () =>
-                        _scanQrInto(_esimLpaCtrl, parseLpaAfter: true),
-                    icon: const Icon(Icons.qr_code_scanner_rounded),
+            _buildOtherParamsSection([
+              if (isEsim) ...[
+                TextFormField(
+                  controller: _esimEidCtrl,
+                  decoration: const InputDecoration(labelText: 'EID（所属设备）'),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _esimLpaCtrl,
+                  decoration: InputDecoration(
+                    labelText: 'LPA 字符串 (LPA:1\$SM-DP+\$激活码)',
+                    suffixIcon: IconButton(
+                      tooltip: '扫描或识别 eSIM 二维码',
+                      onPressed: () =>
+                          _scanQrInto(_esimLpaCtrl, parseLpaAfter: true),
+                      icon: const Icon(Icons.qr_code_scanner_rounded),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _parseLpa,
+                      icon: const Icon(Icons.call_split_rounded, size: 17),
+                      label: const Text('解析 LPA 填充下方'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _buildLpa,
+                      icon: const Icon(Icons.merge_rounded, size: 17),
+                      label: const Text('合成 LPA 字符串'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _esimSmdpCtrl,
+                  decoration: const InputDecoration(labelText: 'SM-DP+ 服务器地址'),
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _esimActCtrl,
+                  decoration:
+                      const InputDecoration(labelText: '激活码 (Matching ID)'),
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _esimConfCtrl,
+                  decoration: const InputDecoration(labelText: '确认码（可选）'),
+                ),
+                const SizedBox(height: 10),
+              ],
+              Row(
                 children: [
-                  OutlinedButton.icon(
-                    onPressed: _parseLpa,
-                    icon: const Icon(Icons.call_split_rounded, size: 17),
-                    label: const Text('解析 LPA 填充下方'),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _esimPinCtrl,
+                      decoration: const InputDecoration(labelText: 'PIN 码'),
+                    ),
                   ),
-                  OutlinedButton.icon(
-                    onPressed: _buildLpa,
-                    icon: const Icon(Icons.merge_rounded, size: 17),
-                    label: const Text('合成 LPA 字符串'),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _esimPukCtrl,
+                      decoration: const InputDecoration(labelText: 'PUK 码'),
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 10),
               TextFormField(
-                controller: _esimSmdpCtrl,
-                decoration: const InputDecoration(labelText: 'SM-DP+ 服务器地址'),
+                controller: _esimPlanCtrl,
+                decoration: const InputDecoration(labelText: '套餐与资费说明'),
               ),
               const SizedBox(height: 10),
               TextFormField(
-                controller: _esimActCtrl,
-                decoration:
-                    const InputDecoration(labelText: '激活码 (Matching ID)'),
+                controller: _esimRuleCtrl,
+                decoration: const InputDecoration(labelText: '保号规则'),
               ),
               const SizedBox(height: 10),
-              TextFormField(
-                controller: _esimConfCtrl,
-                decoration: const InputDecoration(labelText: '确认码（可选）'),
-              ),
-            ],
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _esimPinCtrl,
-                    decoration: const InputDecoration(labelText: 'PIN 码'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextFormField(
-                    controller: _esimPukCtrl,
-                    decoration: const InputDecoration(labelText: 'PUK 码'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _esimPlanCtrl,
-              decoration: const InputDecoration(labelText: '套餐与资费说明'),
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _esimRuleCtrl,
-              decoration: const InputDecoration(
-                labelText: '保号规则（如：每180天发一条短信）',
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _esimExpiryCtrl,
-                    decoration: InputDecoration(
-                      labelText: '保号截止日期 (YYYY-MM-DD)',
-                      suffixIcon: IconButton(
-                        onPressed: () => _pickDateInto(_esimExpiryCtrl),
-                        icon: const Icon(Icons.calendar_today_rounded, size: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _esimExpiryCtrl,
+                      decoration: InputDecoration(
+                        labelText: '保号截止日期 (YYYY-MM-DD)',
+                        suffixIcon: IconButton(
+                          onPressed: () => _pickDateInto(_esimExpiryCtrl),
+                          icon:
+                              const Icon(Icons.calendar_today_rounded, size: 18),
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                SizedBox(
-                  width: 120,
-                  child: TextFormField(
-                    controller: _esimCycleDaysCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: '保号周期(天)'),
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: 120,
+                    child: TextFormField(
+                      controller: _esimCycleDaysCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: '保号周期(天)'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _esimLastCheckCtrl,
+                decoration: InputDecoration(
+                  labelText: '上次保号日期 (YYYY-MM-DD)',
+                  suffixIcon: IconButton(
+                    onPressed: () => _pickDateInto(_esimLastCheckCtrl),
+                    icon: const Icon(Icons.calendar_today_rounded, size: 18),
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _esimLastCheckCtrl,
-              decoration: InputDecoration(
-                labelText: '上次保号日期 (YYYY-MM-DD)',
-                suffixIcon: IconButton(
-                  onPressed: () => _pickDateInto(_esimLastCheckCtrl),
-                  icon: const Icon(Icons.calendar_today_rounded, size: 18),
-                ),
               ),
-            ),
+            ]),
           ],
         );
 
@@ -2176,13 +2102,6 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
             ),
             const SizedBox(height: 10),
             TextFormField(
-              controller: _devEndpointCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Endpoint / Host / DSN',
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
               controller: _devAccessKeyIdCtrl,
               style: const TextStyle(fontFamily: 'monospace', fontSize: 13.5),
               decoration: const InputDecoration(
@@ -2209,64 +2128,73 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _devPublicKeyCtrl,
-              maxLines: 2,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 13.5),
-              decoration: const InputDecoration(
-                labelText: '公钥 / Public Key（可选）',
-                alignLabelWithHint: true,
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _devPassphraseCtrl,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: '私钥口令 / Passphrase（可选）',
-                suffixIcon: IconButton(
-                  tooltip: '生成强口令',
-                  onPressed: () async {
-                    final generated = await showPasswordGeneratorSheet(context);
-                    if (generated != null) {
-                      setState(() => _devPassphraseCtrl.text = generated);
-                    }
-                  },
-                  icon: const Icon(Icons.auto_fix_high_rounded),
+            _buildOtherParamsSection([
+              TextFormField(
+                controller: _devEndpointCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Endpoint / Host / DSN',
                 ),
               ),
-            ),
-            _buildPasswordAuditHint(
-              _devPassphraseCtrl.text,
-              [
-                _titleCtrl.text,
-                _subtitleCtrl.text,
-                _devProviderCtrl.text,
-                _devEndpointCtrl.text,
-                _devAccessKeyIdCtrl.text,
-                _devKeyType,
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _devScopesCtrl,
-              decoration: const InputDecoration(
-                labelText: '权限范围 (Scopes)',
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _devExpiresAtCtrl,
-              decoration: InputDecoration(
-                labelText: '到期 / 轮换日期 (YYYY-MM-DD)',
-                suffixIcon: IconButton(
-                  tooltip: '选择日期',
-                  onPressed: () => _pickDateInto(_devExpiresAtCtrl),
-                  icon: const Icon(Icons.calendar_today_outlined),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _devPublicKeyCtrl,
+                maxLines: 2,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 13.5),
+                decoration: const InputDecoration(
+                  labelText: '公钥 / Public Key（可选）',
+                  alignLabelWithHint: true,
                 ),
               ),
-            ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _devPassphraseCtrl,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: '私钥口令 / Passphrase（可选）',
+                  suffixIcon: IconButton(
+                    tooltip: '生成强口令',
+                    onPressed: () async {
+                      final generated =
+                          await showPasswordGeneratorSheet(context);
+                      if (generated != null) {
+                        setState(() => _devPassphraseCtrl.text = generated);
+                      }
+                    },
+                    icon: const Icon(Icons.auto_fix_high_rounded),
+                  ),
+                ),
+              ),
+              _buildPasswordAuditHint(
+                _devPassphraseCtrl.text,
+                [
+                  _titleCtrl.text,
+                  _subtitleCtrl.text,
+                  _devProviderCtrl.text,
+                  _devEndpointCtrl.text,
+                  _devAccessKeyIdCtrl.text,
+                  _devKeyType,
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _devScopesCtrl,
+                decoration: const InputDecoration(
+                  labelText: '权限范围 (Scopes)',
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _devExpiresAtCtrl,
+                decoration: InputDecoration(
+                  labelText: '到期 / 轮换日期 (YYYY-MM-DD)',
+                  suffixIcon: IconButton(
+                    tooltip: '选择日期',
+                    onPressed: () => _pickDateInto(_devExpiresAtCtrl),
+                    icon: const Icon(Icons.calendar_today_outlined),
+                  ),
+                ),
+              ),
+            ]),
           ],
         );
 
@@ -2312,60 +2240,53 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
               decoration: const InputDecoration(labelText: '证件号码'),
             ),
             const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _docNationalityCtrl,
-                    decoration: const InputDecoration(labelText: '签发国家 / 地区'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextFormField(
-                    controller: _docAuthorityCtrl,
-                    decoration: const InputDecoration(labelText: '签发机关'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _docIssueDateCtrl,
-                    decoration: InputDecoration(
-                      labelText: '签发日期',
-                      suffixIcon: IconButton(
-                        tooltip: '选择日期',
-                        onPressed: () => _pickDateInto(_docIssueDateCtrl),
-                        icon: const Icon(Icons.calendar_today_outlined),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextFormField(
-                    controller: _docExpiryDateCtrl,
-                    decoration: InputDecoration(
-                      labelText: '有效期至',
-                      suffixIcon: IconButton(
-                        tooltip: '选择日期',
-                        onPressed: () => _pickDateInto(_docExpiryDateCtrl),
-                        icon: const Icon(Icons.calendar_today_outlined),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
             TextFormField(
-              controller: _docAddressCtrl,
-              decoration: const InputDecoration(labelText: '证件地址 / 备注'),
+              controller: _docExpiryDateCtrl,
+              decoration: InputDecoration(
+                labelText: '有效期至',
+                suffixIcon: IconButton(
+                  tooltip: '选择日期',
+                  onPressed: () => _pickDateInto(_docExpiryDateCtrl),
+                  icon: const Icon(Icons.calendar_today_outlined),
+                ),
+              ),
             ),
+            _buildOtherParamsSection([
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _docNationalityCtrl,
+                      decoration: const InputDecoration(labelText: '签发国家 / 地区'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _docAuthorityCtrl,
+                      decoration: const InputDecoration(labelText: '签发机关'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _docIssueDateCtrl,
+                decoration: InputDecoration(
+                  labelText: '签发日期',
+                  suffixIcon: IconButton(
+                    tooltip: '选择日期',
+                    onPressed: () => _pickDateInto(_docIssueDateCtrl),
+                    icon: const Icon(Icons.calendar_today_outlined),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _docAddressCtrl,
+                decoration: const InputDecoration(labelText: '证件地址 / 备注'),
+              ),
+            ]),
           ],
         );
 
@@ -2410,46 +2331,39 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
             ),
             const SizedBox(height: 10),
             TextFormField(
-              controller: _certIssuerCtrl,
-              decoration: const InputDecoration(labelText: '颁发机构'),
+              controller: _certExpiryDateCtrl,
+              decoration: InputDecoration(
+                labelText: '有效期至',
+                suffixIcon: IconButton(
+                  tooltip: '选择日期',
+                  onPressed: () => _pickDateInto(_certExpiryDateCtrl),
+                  icon: const Icon(Icons.calendar_today_outlined),
+                ),
+              ),
             ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _certIssueDateCtrl,
-                    decoration: InputDecoration(
-                      labelText: '颁发日期',
-                      suffixIcon: IconButton(
-                        tooltip: '选择日期',
-                        onPressed: () => _pickDateInto(_certIssueDateCtrl),
-                        icon: const Icon(Icons.calendar_today_outlined),
-                      ),
-                    ),
+            _buildOtherParamsSection([
+              TextFormField(
+                controller: _certIssuerCtrl,
+                decoration: const InputDecoration(labelText: '颁发机构'),
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _certIssueDateCtrl,
+                decoration: InputDecoration(
+                  labelText: '颁发日期',
+                  suffixIcon: IconButton(
+                    tooltip: '选择日期',
+                    onPressed: () => _pickDateInto(_certIssueDateCtrl),
+                    icon: const Icon(Icons.calendar_today_outlined),
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextFormField(
-                    controller: _certExpiryDateCtrl,
-                    decoration: InputDecoration(
-                      labelText: '有效期至',
-                      suffixIcon: IconButton(
-                        tooltip: '选择日期',
-                        onPressed: () => _pickDateInto(_certExpiryDateCtrl),
-                        icon: const Icon(Icons.calendar_today_outlined),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _certVerifyUrlCtrl,
-              decoration: const InputDecoration(labelText: '核验网址 (URL)'),
-            ),
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _certVerifyUrlCtrl,
+                decoration: const InputDecoration(labelText: '核验网址 (URL)'),
+              ),
+            ]),
           ],
         );
 

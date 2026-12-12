@@ -150,15 +150,72 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
+        Card(
+          child: Column(
+            children: [
+              ListTile(
+                leading: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(alpha: 0.11),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(
+                    Icons.info_outline_rounded,
+                    color: scheme.primary,
+                    size: 20,
+                  ),
+                ),
+                title: const Text(
+                  '关于棱镜',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                ),
+                subtitle: Text(
+                  '版本 v1.0.0+1 · 纯本地零网络加密保险库',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              Divider(height: 1, indent: 68, color: scheme.outlineVariant),
+              ListTile(
+                leading: const SizedBox(
+                  width: 38,
+                  child: Icon(Icons.code_rounded, size: 20),
+                ),
+                title: const Text(
+                  '开源仓库',
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                ),
+                subtitle: Text(
+                  'github.com/FirmPluvia/prism',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                trailing: const Icon(Icons.copy_rounded, size: 17),
+                onTap: () => ClipboardHelper.copyText(
+                  context,
+                  label: '仓库地址',
+                  value: 'https://github.com/FirmPluvia/prism',
+                  isSensitive: false,
+                  autoClear: false,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
         Card(
           child: SwitchListTile(
             secondary: const Icon(Icons.auto_awesome_outlined),
             title: const Text('示例数据'),
             subtitle: Text(
-              ctrl.hasSampleData
-                  ? '已开启预置示例资产与关联图谱'
-                  : '仅在设置中按需开启，关闭后将移除预置示例数据',
+              ctrl.hasSampleData ? '已开启示例资产' : '按需开启体验',
             ),
             value: ctrl.hasSampleData,
             onChanged: (enabled) async {
@@ -166,13 +223,13 @@ class SettingsScreen extends StatelessWidget {
                 await ctrl.loadSampleData();
                 if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('已开启并导入示例资产与关联数据')),
+                  const SnackBar(content: Text('已开启示例数据')),
                 );
               } else {
                 await ctrl.clearSampleData();
                 if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('已关闭并移除示例数据')),
+                  const SnackBar(content: Text('已关闭示例数据')),
                 );
               }
             },
