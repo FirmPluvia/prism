@@ -30,13 +30,34 @@ class BankCardVisual extends StatefulWidget {
 
 class _BankCardVisualState extends State<BankCardVisual> {
   bool _revealed = false;
+  Uint8List? _cachedImageBytes;
+  String? _cachedImageRaw;
 
-  Uint8List? _decodeCardImage(String? raw) {
-    if (raw == null || raw.isEmpty) return null;
+  @override
+  void initState() {
+    super.initState();
+    _syncCachedImage();
+  }
+
+  @override
+  void didUpdateWidget(covariant BankCardVisual oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.card.customCardImageBase64 != _cachedImageRaw) {
+      _syncCachedImage();
+    }
+  }
+
+  void _syncCachedImage() {
+    final raw = widget.card.customCardImageBase64;
+    _cachedImageRaw = raw;
+    if (raw == null || raw.isEmpty) {
+      _cachedImageBytes = null;
+      return;
+    }
     try {
-      return base64Decode(raw);
+      _cachedImageBytes = base64Decode(raw);
     } catch (_) {
-      return null;
+      _cachedImageBytes = null;
     }
   }
 
@@ -54,9 +75,9 @@ class _BankCardVisualState extends State<BankCardVisual> {
         ? c.network
         : CardUtils.detectNetwork(c.cardNumber);
     final stylePreset = BankCardStyles.resolve(c);
-    final customImageBytes = c.cardStyleKey == 'custom_image'
-        ? _decodeCardImage(c.customCardImageBase64)
-        : null;
+    final customImageBytes =
+        c.cardStyleKey == 'custom_image' ? _cachedImageBytes : null;
+    final fgColor = customImageBytes != null ? Colors.white : stylePreset.textColor;
 
     return Container(
       width: double.infinity,
@@ -68,12 +89,6 @@ class _BankCardVisualState extends State<BankCardVisual> {
           end: Alignment.bottomRight,
           colors: stylePreset.colors,
         ),
-        image: customImageBytes != null
-            ? DecorationImage(
-                image: MemoryImage(customImageBytes),
-                fit: BoxFit.cover,
-              )
-            : null,
         boxShadow: [
           BoxShadow(
             color: stylePreset.colors.last.withValues(alpha: 0.24),
@@ -82,154 +97,215 @@ class _BankCardVisualState extends State<BankCardVisual> {
           ),
         ],
       ),
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: customImageBytes != null
-            ? BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.black.withValues(alpha: 0.30),
-                    Colors.black.withValues(alpha: 0.56),
-                  ],
+      child: Stack(
+        children: [
+          if (customImageBytes != null) ...[
+            Positioned.fill(
+              child: Image.memory(
+                customImageBytes,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+              ),
+            ),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.black.withValues(alpha: 0.30),
+                      Colors.black.withValues(alpha: 0.56),
+                    ],
+                  ),
                 ),
-              )
-            : null,
-        child: Stack(
-          children: [
-            Column(
+              ),
+            ),
+          ] else
+            Positioned.fill(
+              child: CustomPaint(
+                painter: BankCardArtworkPainter(
+                  motif: stylePreset.motif,
+                  accentColor: stylePreset.accentColor,
+                ),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                Row(
                   children: [
-                    Text(
-                      c.bankName.isEmpty ? '银行卡' : c.bankName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16.5,
-                        fontWeight: FontWeight.w700,
+                    // Metallic EMV chip
+                    Container(
+                      width: 34,
+                      height: 24,
+                      margin: const EdgeInsets.only(right: 10),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(5),
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Color(0xFFFDE68A),
+                            Color(0xFFD97706),
+                          ],
+                        ),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.45),
+                          width: 0.8,
+                        ),
+                      ),
+                      child: Center(
+                        child: Container(
+                          width: 20,
+                          height: 12,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(2),
+                            border: Border.all(
+                              color: Colors.black.withValues(alpha: 0.22),
+                              width: 0.7,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      [c.cardType, c.currency]
-                          .where((e) => e.isNotEmpty)
-                          .join(' · '),
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.68),
-                        fontSize: 12,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            c.bankName.isEmpty ? '银行卡' : c.bankName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: fgColor,
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            [c.cardType, c.currency]
+                                .where((e) => e.isNotEmpty)
+                                .join(' · '),
+                            style: TextStyle(
+                              color: fgColor.withValues(alpha: 0.72),
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: fgColor.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        detectedNetwork,
+                        style: TextStyle(
+                          color: fgColor,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
                 ),
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  detectedNetwork,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 22),
-          Row(
-            children: [
-              Expanded(
-                child: GestureDetector(
-                  onTap: c.cardNumber.trim().isEmpty
-                      ? null
-                      : () => ClipboardHelper.copyText(
-                            context,
-                            label: '银行卡号',
-                            value: CardUtils.digitsOnly(c.cardNumber),
-                            isSensitive: true,
-                            autoClear: widget.autoClearClipboard,
+                const SizedBox(height: 22),
+                Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: c.cardNumber.trim().isEmpty
+                            ? null
+                            : () => ClipboardHelper.copyText(
+                                  context,
+                                  label: '银行卡号',
+                                  value: CardUtils.digitsOnly(c.cardNumber),
+                                  isSensitive: true,
+                                  autoClear: widget.autoClearClipboard,
+                                ),
+                        child: Text(
+                          cardNumberDisplay,
+                          style: TextStyle(
+                            color: fgColor,
+                            fontSize: 19,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.6,
+                            fontFamily: 'monospace',
                           ),
-                  child: Text(
-                    cardNumberDisplay,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 19,
-                      fontWeight: FontWeight.w600,
-                      fontFamily: 'monospace',
-                      letterSpacing: 1.4,
+                        ),
+                      ),
                     ),
-                  ),
+                    if (widget.privacyMask)
+                      IconButton(
+                        tooltip: _revealed ? '隐藏卡号' : '显示卡号',
+                        onPressed: () =>
+                            setState(() => _revealed = !_revealed),
+                        icon: Icon(
+                          _revealed
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          color: fgColor.withValues(alpha: 0.8),
+                          size: 20,
+                        ),
+                      ),
+                  ],
                 ),
-              ),
-              IconButton(
-                tooltip: _revealed ? '遮罩敏感信息' : '显示卡号与 CVV',
-                onPressed: () => setState(() => _revealed = !_revealed),
-                icon: Icon(
-                  _revealed
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
-                  color: Colors.white70,
-                  size: 20,
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: _CardMeta(
+                        label: '持卡人',
+                        value: c.cardholderName.isEmpty
+                            ? '未填写'
+                            : c.cardholderName,
+                        fgColor: fgColor,
+                      ),
+                    ),
+                    Expanded(
+                      child: _CardMeta(
+                        label: '有效期',
+                        value: c.expiryDate.isEmpty ? '--/--' : c.expiryDate,
+                        fgColor: fgColor,
+                      ),
+                    ),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: c.cvv.isEmpty
+                            ? null
+                            : () => ClipboardHelper.copyText(
+                                  context,
+                                  label: 'CVV 安全码',
+                                  value: c.cvv,
+                                  isSensitive: true,
+                                  autoClear: widget.autoClearClipboard,
+                                ),
+                        child: _CardMeta(
+                          label: 'CVV',
+                          value: cvvDisplay,
+                          fgColor: fgColor,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              Expanded(
-                flex: 3,
-                child: _CardMeta(
-                  label: '持卡人',
-                  value: c.cardholderName.isEmpty ? '-' : c.cardholderName,
-                ),
-              ),
-              Expanded(
-                flex: 2,
-                child: _CardMeta(
-                  label: '有效期',
-                  value: c.expiryDate.isEmpty ? '--/--' : c.expiryDate,
-                ),
-              ),
-              Expanded(
-                flex: 2,
-                child: GestureDetector(
-                  onTap: c.cvv.isEmpty
-                      ? null
-                      : () => ClipboardHelper.copyText(
-                            context,
-                            label: 'CVV 安全码',
-                            value: c.cvv,
-                            isSensitive: true,
-                            autoClear: widget.autoClearClipboard,
-                          ),
-                  child: _CardMeta(
-                    label: 'CVV',
-                    value: cvvDisplay,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
           if (widget.themePreset != null && widget.themePreset!.isCartoon)
             Positioned(
-              right: 0,
-              bottom: 0,
+              right: 8,
+              bottom: 6,
               child: IgnorePointer(
                 child: Opacity(
                   opacity: 0.72,
@@ -242,7 +318,6 @@ class _BankCardVisualState extends State<BankCardVisual> {
             ),
         ],
       ),
-    ),
     );
   }
 }
@@ -250,8 +325,13 @@ class _BankCardVisualState extends State<BankCardVisual> {
 class _CardMeta extends StatelessWidget {
   final String label;
   final String value;
+  final Color fgColor;
 
-  const _CardMeta({required this.label, required this.value});
+  const _CardMeta({
+    required this.label,
+    required this.value,
+    this.fgColor = Colors.white,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -261,7 +341,7 @@ class _CardMeta extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.58),
+            color: fgColor.withValues(alpha: 0.62),
             fontSize: 11,
           ),
         ),
@@ -270,8 +350,8 @@ class _CardMeta extends StatelessWidget {
           value,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: fgColor,
             fontSize: 13.5,
             fontWeight: FontWeight.w600,
           ),

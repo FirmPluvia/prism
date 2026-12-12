@@ -17,6 +17,7 @@ import '../../core/utils/esim_utils.dart';
 import '../../widgets/app_icon_picker_sheet.dart';
 import '../../widgets/asset_avatar.dart';
 import '../../widgets/attachment_gallery.dart';
+import '../../widgets/bank_card_style_picker_sheet.dart';
 import '../../widgets/cartoon_theme_decor.dart';
 import '../../widgets/password_generator_sheet.dart';
 import 'link_picker_dialog.dart';
@@ -1815,151 +1816,124 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
               ],
             ),
             const SizedBox(height: 12),
-            const Text(
-              '卡面外观',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  ChoiceChip(
-                    showCheckmark: false,
-                    label: const Text('自动识别'),
-                    selected: _cardStyleKey.isEmpty,
-                    onSelected: (_) => setState(() => _cardStyleKey = ''),
+            Builder(
+              builder: (context) {
+                final previewStyle = BankCardStyles.resolve(
+                  BankCardDetails(
+                    bankName: _cardBankCtrl.text.trim(),
+                    network: _cardNetwork,
+                    cardStyleKey: _cardStyleKey,
+                    customCardColorValue: _customCardColorValue,
+                    customCardSecondaryColorValue:
+                        _customCardSecondaryColorValue,
+                    customCardImageBase64: _customCardImageBase64,
                   ),
-                  const SizedBox(width: 8),
-                  ...BankCardStyles.presets.map(
-                    (preset) => Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        showCheckmark: false,
-                        avatar: Container(
-                          width: 14,
-                          height: 14,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: LinearGradient(colors: preset.colors),
-                          ),
-                        ),
-                        label: Text(preset.label),
-                        selected: _cardStyleKey == preset.key,
-                        onSelected: (_) =>
-                            setState(() => _cardStyleKey = preset.key),
-                      ),
-                    ),
-                  ),
-                  ChoiceChip(
-                    showCheckmark: false,
-                    avatar: const Icon(Icons.palette_outlined, size: 16),
-                    label: const Text('自定义配色'),
-                    selected: _cardStyleKey == 'custom_color',
-                    onSelected: (_) => setState(() {
-                      _cardStyleKey = 'custom_color';
-                      _customCardColorValue ??=
-                          BankCardStyles.customColorChoices.first;
-                    }),
-                  ),
-                  const SizedBox(width: 8),
-                  ChoiceChip(
-                    showCheckmark: false,
-                    avatar: const Icon(Icons.image_outlined, size: 16),
-                    label: const Text('自定义图片'),
-                    selected: _cardStyleKey == 'custom_image',
-                    onSelected: (_) async {
-                      final picked = await FilePicker.pickFile(
-                        dialogTitle: '选择银行卡自定义卡面图片',
-                        type: FileType.image,
+                );
+                final isCustomImg = _cardStyleKey == 'custom_image' &&
+                    _customCardImageBase64 != null &&
+                    _customCardImageBase64!.isNotEmpty;
+                final styleTitle = _cardStyleKey.isEmpty
+                    ? '自动识别（${previewStyle.label}）'
+                    : (isCustomImg ? '自定义图片卡面' : previewStyle.label);
+
+                return Card(
+                  margin: EdgeInsets.zero,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () async {
+                      final picked = await showBankCardStylePickerSheet(
+                        context,
+                        currentKey: _cardStyleKey,
+                        currentColorValue: _customCardColorValue,
+                        currentSecondaryColorValue:
+                            _customCardSecondaryColorValue,
+                        currentImageBase64: _customCardImageBase64,
                       );
                       if (picked == null || !mounted) return;
-                      final bytes = await picked.readAsBytes();
-                      if (bytes.isEmpty || !mounted) return;
-                      if (bytes.length > 2 * 1024 * 1024) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('卡面图片建议小于 2MB')),
-                        );
-                        return;
-                      }
                       setState(() {
-                        _cardStyleKey = 'custom_image';
-                        _customCardImageBase64 = base64Encode(bytes);
+                        _cardStyleKey = picked.cardStyleKey;
+                        _customCardColorValue = picked.customColorValue;
+                        _customCardSecondaryColorValue =
+                            picked.customSecondaryColorValue;
+                        _customCardImageBase64 = picked.customImageBase64;
                       });
                     },
-                  ),
-                ],
-              ),
-            ),
-            if (_cardStyleKey == 'custom_color') ...[
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: BankCardStyles.customColorChoices.map((colorVal) {
-                  final selected = _customCardColorValue == colorVal;
-                  final c = Color(colorVal);
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(18),
-                    onTap: () =>
-                        setState(() => _customCardColorValue = colorVal),
-                    child: Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: c,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: selected
-                              ? Theme.of(context).colorScheme.onSurface
-                              : Colors.white.withValues(alpha: 0.7),
-                          width: selected ? 2.4 : 1.2,
-                        ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 72,
+                            height: 46,
+                            clipBehavior: Clip.antiAlias,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(10),
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: previewStyle.colors,
+                              ),
+                            ),
+                            child: Stack(
+                              children: [
+                                if (isCustomImg)
+                                  Positioned.fill(
+                                    child: Image.memory(
+                                      base64Decode(_customCardImageBase64!),
+                                      fit: BoxFit.cover,
+                                      gaplessPlayback: true,
+                                    ),
+                                  )
+                                else
+                                  Positioned.fill(
+                                    child: CustomPaint(
+                                      painter: BankCardArtworkPainter(
+                                        motif: previewStyle.motif,
+                                        accentColor: previewStyle.accentColor,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  '卡面外观',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  styleTitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Text(
+                            '更换卡面',
+                            style: TextStyle(fontSize: 12.5),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.chevron_right_rounded, size: 18),
+                        ],
                       ),
-                      child: selected
-                          ? const Icon(
-                              Icons.check_rounded,
-                              size: 16,
-                              color: Colors.white,
-                            )
-                          : null,
                     ),
-                  );
-                }).toList(),
-              ),
-            ],
-            if (_cardStyleKey == 'custom_image' &&
-                _customCardImageBase64 != null) ...[
-              const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: SizedBox(
-                  height: 76,
-                  width: double.infinity,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Image.memory(
-                        base64Decode(_customCardImageBase64!),
-                        fit: BoxFit.cover,
-                      ),
-                      Positioned(
-                        right: 6,
-                        top: 6,
-                        child: IconButton.filledTonal(
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => setState(() {
-                            _customCardImageBase64 = null;
-                            _cardStyleKey = '';
-                          }),
-                          icon: const Icon(Icons.close_rounded, size: 16),
-                        ),
-                      ),
-                    ],
                   ),
-                ),
-              ),
-            ],
+                );
+              },
+            ),
             _buildOtherParamsSection([
               Row(
                 children: [
