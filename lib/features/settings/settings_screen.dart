@@ -13,6 +13,7 @@ import '../../core/services/expiry_notification_service.dart';
 import '../../core/state/vault_controller.dart';
 import '../../core/storage/vault_storage.dart';
 import '../../core/utils/clipboard_helper.dart';
+import '../../widgets/cartoon_theme_decor.dart';
 
 class SettingsScreen extends StatelessWidget {
   final VaultController controller;
@@ -146,6 +147,7 @@ class SettingsScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+                CartoonStickerPill(preset: prefs.themePreset),
               ],
             ),
           ),

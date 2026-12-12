@@ -330,6 +330,10 @@ class _VaultLockScreenState extends State<VaultLockScreen> {
                               ),
                             ),
                           ),
+                          CartoonPasswordDots(
+                            length: _passwordCtrl.text.length,
+                            preset: widget.controller.prefs.themePreset,
+                          ),
                           if (isCreating) ...[
                             const SizedBox(height: 10),
                             ClipRRect(

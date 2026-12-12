@@ -8,10 +8,12 @@ import '../../core/constants/app_theme.dart';
 import '../../core/models/asset_category.dart';
 import '../../core/models/vault_item.dart';
 import '../../core/state/vault_controller.dart';
+import '../../core/storage/vault_storage.dart';
 import '../../core/utils/card_utils.dart';
 import '../../core/utils/clipboard_helper.dart';
 import '../../core/utils/esim_utils.dart';
 import '../../widgets/asset_avatar.dart';
+import '../../widgets/cartoon_theme_decor.dart';
 import '../../widgets/prism_glass_surface.dart';
 import 'asset_detail_screen.dart';
 import 'asset_editor_screen.dart';
@@ -622,6 +624,7 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
             if (filtered.isEmpty)
               _EmptyVaultPlaceholder(
                 hasAnyItems: all.isNotEmpty,
+                themePreset: ctrl.prefs.themePreset,
                 onCreate: () => _openEditor(initialCategory: _selectedCategory),
               )
             else
@@ -1122,10 +1125,12 @@ class _MiniPill extends StatelessWidget {
 
 class _EmptyVaultPlaceholder extends StatelessWidget {
   final bool hasAnyItems;
+  final ThemePresetPreference themePreset;
   final VoidCallback onCreate;
 
   const _EmptyVaultPlaceholder({
     required this.hasAnyItems,
+    required this.themePreset,
     required this.onCreate,
   });
 
@@ -1137,13 +1142,16 @@ class _EmptyVaultPlaceholder extends StatelessWidget {
         padding: const EdgeInsets.all(28),
         child: Column(
           children: [
-            Icon(
-              hasAnyItems
-                  ? Icons.filter_list_off_rounded
-                  : Icons.shield_outlined,
-              size: 46,
-              color: scheme.onSurfaceVariant,
-            ),
+            if (!hasAnyItems && themePreset.isCartoon)
+              CartoonMascotBadge(preset: themePreset, size: 68)
+            else
+              Icon(
+                hasAnyItems
+                    ? Icons.filter_list_off_rounded
+                    : Icons.shield_outlined,
+                size: 46,
+                color: scheme.onSurfaceVariant,
+              ),
             const SizedBox(height: 12),
             Text(
               hasAnyItems ? '没有匹配的资产记录' : '保险库还是空的',

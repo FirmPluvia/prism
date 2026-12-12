@@ -5,6 +5,7 @@ import 'package:prism_ui/prism_ui.dart' as pui;
 import '../../core/constants/prism_ui_support.dart';
 import '../../core/state/vault_controller.dart';
 import '../../core/storage/vault_storage.dart';
+import '../../widgets/cartoon_theme_decor.dart';
 import '../../widgets/prism_glass_surface.dart';
 import '../graph/graph_screen.dart';
 import '../settings/settings_screen.dart';
@@ -342,6 +343,12 @@ class _MainShellState extends State<MainShell> {
       bottomNavigationBar: dockedNavBar,
       body: Stack(
         children: [
+          Positioned.fill(
+            child: CartoonAmbientBackdrop(
+              preset: prefs.themePreset,
+              isDark: Theme.of(context).brightness == Brightness.dark,
+            ),
+          ),
           Positioned.fill(child: activeBody),
           Positioned(
             top: 0,
@@ -351,6 +358,7 @@ class _MainShellState extends State<MainShell> {
               title: _titles[_selectedIndex],
               topPadding: statusBarTop,
               scaffoldBg: scaffoldBg,
+              themePreset: prefs.themePreset,
               actions: actionsCapsule,
             ),
           ),
@@ -392,12 +400,14 @@ class _PrismTopBar extends StatelessWidget {
   final String title;
   final double topPadding;
   final Color scaffoldBg;
+  final ThemePresetPreference themePreset;
   final Widget actions;
 
   const _PrismTopBar({
     required this.title,
     required this.topPadding,
     required this.scaffoldBg,
+    required this.themePreset,
     required this.actions,
   });
 
@@ -429,6 +439,10 @@ class _PrismTopBar extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(20, topPadding + 6, 16, 14),
           child: Row(
             children: [
+              if (themePreset.isCartoon) ...[
+                CartoonMascotBadge(preset: themePreset, size: 32),
+                const SizedBox(width: 10),
+              ],
               Expanded(
                 child: IgnorePointer(
                   child: AnimatedSwitcher(
