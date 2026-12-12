@@ -13,7 +13,9 @@ import '../models/asset_category.dart';
 import '../models/asset_link.dart';
 import '../models/vault_document.dart';
 import '../models/vault_item.dart';
+import '../services/autofill_bridge_service.dart';
 import '../services/device_security_service.dart';
+import '../services/expiry_notification_service.dart';
 import '../storage/vault_storage.dart';
 import '../sync/vault_merger.dart';
 import '../utils/card_utils.dart';
@@ -217,6 +219,10 @@ class VaultController extends ChangeNotifier {
     _privacyMaskEnabled = _prefs.defaultPrivacyMask;
     _suppressAutoBiometric = false;
     _isUnlocked = true;
+    unawaited(_syncAutofillBridge());
+    if (_prefs.expiryNotificationsEnabled) {
+      unawaited(checkAndNotifyExpiring());
+    }
   }
 
   Future<BiometricAuthResult> enableBiometricUnlock() async {
@@ -288,6 +294,7 @@ class VaultController extends ChangeNotifier {
     _configSalt = null;
     _pausedAt = null;
     _attachmentCache.clear();
+    unawaited(AutofillBridgeService.instance.clearUnlockedAccounts());
     notifyListeners();
   }
 
@@ -305,7 +312,49 @@ class VaultController extends ChangeNotifier {
     await _storage.writeEncryptedVault(encrypted);
     _document = nextDoc;
     _hasLocalVault = true;
+    unawaited(_syncAutofillBridge());
     notifyListeners();
+  }
+
+  Future<void> _syncAutofillBridge() async {
+    if (!_isUnlocked || _document == null) {
+      await AutofillBridgeService.instance.clearUnlockedAccounts();
+      return;
+    }
+    final accounts = activeItems
+        .where((e) => e.category == AssetCategory.account)
+        .map((e) {
+          final d = e.accountDetails;
+          return <String, String>{
+            'id': e.id,
+            'title': e.title,
+            'username': d.username,
+            'email': d.email,
+            'password': d.password,
+            'website': d.website,
+            'appName': d.appName,
+          };
+        })
+        .toList(growable: false);
+    await AutofillBridgeService.instance.syncUnlockedAccounts(accounts);
+  }
+
+  Future<bool> checkAndNotifyExpiring() async {
+    if (!_isUnlocked) return false;
+    final esims = expiringEsims;
+    final cards = expiringBankCards;
+    final keys = expiringDeveloperKeys;
+    final total = esims.length + cards.length + keys.length;
+    if (total <= 0) return false;
+    final parts = <String>[
+      if (esims.isNotEmpty) '${esims.length} 张 SIM 卡保号/到期',
+      if (cards.isNotEmpty) '${cards.length} 张银行卡即将到期',
+      if (keys.isNotEmpty) '${keys.length} 项开发密钥需要轮换',
+    ];
+    return ExpiryNotificationService.instance.showExpiryReminder(
+      expiringCount: total,
+      summary: '即将到期：${parts.join('、')}，请及时处理。',
+    );
   }
 
   String newId() => _uuid.v4();
@@ -419,6 +468,193 @@ class VaultController extends ChangeNotifier {
       items: nextItems,
       links: nextLinks,
     ));
+  }
+
+  List<VaultItem> get deletedItems {
+    final doc = _document;
+    if (doc == null) return const [];
+    final list = doc.items.where((e) => e.isDeleted).toList();
+    list.sort((a, b) =>
+        (b.deletedAt ?? b.updatedAt).compareTo(a.deletedAt ?? a.updatedAt));
+    return list;
+  }
+
+  Future<void> restoreItem(String itemId) async {
+    final doc = _document;
+    if (doc == null) return;
+    final now = DateTime.now().toUtc();
+    final nextItems = doc.items.map((item) {
+      if (item.id == itemId) {
+        return item.copyWith(clearDeletedAt: true, updatedAt: now);
+      }
+      return item;
+    }).toList();
+    final activeIds =
+        nextItems.where((e) => !e.isDeleted).map((e) => e.id).toSet();
+    final nextLinks = doc.links.map((link) {
+      if (link.isDeleted &&
+          (link.sourceId == itemId || link.targetId == itemId) &&
+          activeIds.contains(link.sourceId) &&
+          activeIds.contains(link.targetId)) {
+        return link.copyWith(clearDeletedAt: true, updatedAt: now);
+      }
+      return link;
+    }).toList();
+
+    await _persistDocument(doc.copyWith(
+      revision: doc.revision + 1,
+      updatedAt: now,
+      items: nextItems,
+      links: nextLinks,
+    ));
+  }
+
+  Future<void> permanentlyDeleteItem(String itemId) async {
+    final doc = _document;
+    if (doc == null) return;
+    final now = DateTime.now().toUtc();
+    final target = doc.items.where((e) => e.id == itemId).toList();
+    for (final item in target) {
+      for (final att in item.attachments) {
+        await deleteAttachmentFile(att.id);
+      }
+    }
+    final nextItems = doc.items.where((e) => e.id != itemId).toList();
+    final nextLinks = doc.links
+        .where((l) => l.sourceId != itemId && l.targetId != itemId)
+        .toList();
+    await _persistDocument(doc.copyWith(
+      revision: doc.revision + 1,
+      updatedAt: now,
+      items: nextItems,
+      links: nextLinks,
+    ));
+  }
+
+  Future<void> emptyTrash() async {
+    final doc = _document;
+    if (doc == null) return;
+    final now = DateTime.now().toUtc();
+    final trashed = doc.items.where((e) => e.isDeleted).toList();
+    if (trashed.isEmpty) return;
+    final trashedIds = trashed.map((e) => e.id).toSet();
+    for (final item in trashed) {
+      for (final att in item.attachments) {
+        await deleteAttachmentFile(att.id);
+      }
+    }
+    final nextItems = doc.items.where((e) => !e.isDeleted).toList();
+    final nextLinks = doc.links
+        .where(
+          (l) =>
+              !trashedIds.contains(l.sourceId) &&
+              !trashedIds.contains(l.targetId),
+        )
+        .toList();
+    await _persistDocument(doc.copyWith(
+      revision: doc.revision + 1,
+      updatedAt: now,
+      items: nextItems,
+      links: nextLinks,
+    ));
+  }
+
+  Future<void> batchDeleteItems(Set<String> itemIds) async {
+    final doc = _document;
+    if (doc == null || itemIds.isEmpty) return;
+    final now = DateTime.now().toUtc();
+    final nextItems = doc.items.map((item) {
+      if (itemIds.contains(item.id) && !item.isDeleted) {
+        return item.copyWith(deletedAt: now, updatedAt: now);
+      }
+      return item;
+    }).toList();
+    final nextLinks = doc.links.map((link) {
+      if (!link.isDeleted &&
+          (itemIds.contains(link.sourceId) ||
+              itemIds.contains(link.targetId))) {
+        return link.copyWith(deletedAt: now, updatedAt: now);
+      }
+      return link;
+    }).toList();
+    await _persistDocument(doc.copyWith(
+      revision: doc.revision + 1,
+      updatedAt: now,
+      items: nextItems,
+      links: nextLinks,
+    ));
+  }
+
+  Future<void> batchSetFavorite(Set<String> itemIds, bool favorite) async {
+    final doc = _document;
+    if (doc == null || itemIds.isEmpty) return;
+    final now = DateTime.now().toUtc();
+    final nextItems = doc.items.map((item) {
+      if (itemIds.contains(item.id) && !item.isDeleted) {
+        return item.copyWith(isFavorite: favorite, updatedAt: now);
+      }
+      return item;
+    }).toList();
+    await _persistDocument(doc.copyWith(
+      revision: doc.revision + 1,
+      updatedAt: now,
+      items: nextItems,
+    ));
+  }
+
+  Future<void> batchAddTag(Set<String> itemIds, String rawTag) async {
+    final doc = _document;
+    final tag = rawTag.trim();
+    if (doc == null || itemIds.isEmpty || tag.isEmpty) return;
+    final now = DateTime.now().toUtc();
+    final nextItems = doc.items.map((item) {
+      if (itemIds.contains(item.id) &&
+          !item.isDeleted &&
+          !item.tags.contains(tag)) {
+        return item.copyWith(tags: [...item.tags, tag], updatedAt: now);
+      }
+      return item;
+    }).toList();
+    await _persistDocument(doc.copyWith(
+      revision: doc.revision + 1,
+      updatedAt: now,
+      items: nextItems,
+    ));
+  }
+
+  Future<String> exportSelectedItemsEncrypted(
+    Set<String> itemIds, {
+    String? exportPassword,
+  }) async {
+    final doc = _document;
+    if (doc == null) throw StateError('Vault must be unlocked');
+    final effectivePwd =
+        (exportPassword == null || exportPassword.trim().isEmpty)
+            ? (_masterPassword ?? '')
+            : exportPassword.trim();
+    if (effectivePwd.isEmpty) {
+      throw StateError('Missing export password');
+    }
+    final selectedItems = doc.activeItems
+        .where((item) => itemIds.contains(item.id))
+        .toList();
+    final selectedLinks = doc.activeLinks
+        .where(
+          (l) => itemIds.contains(l.sourceId) && itemIds.contains(l.targetId),
+        )
+        .toList();
+    final subDoc = doc.copyWith(
+      items: selectedItems,
+      links: selectedLinks,
+      updatedAt: DateTime.now().toUtc(),
+    );
+    return _crypto.encryptVault(
+      subDoc.toJsonString(),
+      effectivePwd,
+      revision: subDoc.revision,
+      deviceId: subDoc.deviceId,
+      updatedAt: subDoc.updatedAt,
+    );
   }
 
   Future<void> checkInEsimKeepAlive(String itemId) async {

@@ -90,6 +90,7 @@ class AppPreferences {
   final bool floatingNavigationBar;
   final TabTransitionPreference tabAnimation;
   final double textScaleFactor;
+  final bool expiryNotificationsEnabled;
 
   const AppPreferences({
     this.theme = AppThemePreference.light,
@@ -105,6 +106,7 @@ class AppPreferences {
     this.floatingNavigationBar = true,
     this.tabAnimation = TabTransitionPreference.fade,
     this.textScaleFactor = 1.0,
+    this.expiryNotificationsEnabled = true,
   });
 
   AppPreferences copyWith({
@@ -121,6 +123,7 @@ class AppPreferences {
     bool? floatingNavigationBar,
     TabTransitionPreference? tabAnimation,
     double? textScaleFactor,
+    bool? expiryNotificationsEnabled,
   }) {
     return AppPreferences(
       theme: theme ?? this.theme,
@@ -137,6 +140,8 @@ class AppPreferences {
           floatingNavigationBar ?? this.floatingNavigationBar,
       tabAnimation: tabAnimation ?? this.tabAnimation,
       textScaleFactor: textScaleFactor ?? this.textScaleFactor,
+      expiryNotificationsEnabled:
+          expiryNotificationsEnabled ?? this.expiryNotificationsEnabled,
     );
   }
 
@@ -154,6 +159,7 @@ class AppPreferences {
         'floatingNavigationBar': floatingNavigationBar,
         'tabAnimation': tabAnimation.id,
         'textScaleFactor': textScaleFactor,
+        'expiryNotificationsEnabled': expiryNotificationsEnabled,
       };
 
   String toJsonString() => jsonEncode(toJson());
@@ -176,6 +182,8 @@ class AppPreferences {
       tabAnimation:
           TabTransitionPreference.fromId(json['tabAnimation'] as String?),
       textScaleFactor: scale.clamp(0.85, 1.25).toDouble(),
+      expiryNotificationsEnabled:
+          json['expiryNotificationsEnabled'] as bool? ?? true,
     );
   }
 

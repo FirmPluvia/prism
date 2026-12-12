@@ -8,6 +8,8 @@ import 'package:prism_ui/prism_ui.dart' as pui;
 
 import '../../core/constants/app_theme.dart';
 import '../../core/crypto/vault_crypto.dart';
+import '../../core/services/autofill_bridge_service.dart';
+import '../../core/services/expiry_notification_service.dart';
 import '../../core/state/vault_controller.dart';
 import '../../core/storage/vault_storage.dart';
 import '../../core/utils/clipboard_helper.dart';
@@ -700,6 +702,33 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                         onChanged: (v) => ctrl.updatePreferences(
                           prefs.copyWith(autoClearClipboard: v),
                         ),
+                      ),
+                      _PrismSwitchRow(
+                        title: '本地到期与保号通知提醒',
+                        subtitle: '解锁时自动检查 30 天内到期的 SIM 卡、银行卡与开发密钥并发送本地通知',
+                        value: prefs.expiryNotificationsEnabled,
+                        onChanged: (v) async {
+                          if (v) {
+                            await ExpiryNotificationService.instance
+                                .requestPermission();
+                          }
+                          await ctrl.updatePreferences(
+                            prefs.copyWith(expiryNotificationsEnabled: v),
+                          );
+                          if (v) {
+                            await ctrl.checkAndNotifyExpiring();
+                          }
+                        },
+                      ),
+                      const Divider(height: 16),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.password_rounded),
+                        title: const Text('Android 系统自动填充服务'),
+                        subtitle: const Text('在系统设置中将「棱镜」设为自动填充提供方，仅在保险库解锁期间提供匹配'),
+                        trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                        onTap: () => AutofillBridgeService.instance
+                            .openAutofillSettings(),
                       ),
                     ],
                   ),

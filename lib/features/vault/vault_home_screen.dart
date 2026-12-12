@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants/app_theme.dart';
@@ -11,6 +15,7 @@ import '../../widgets/asset_avatar.dart';
 import '../../widgets/prism_glass_surface.dart';
 import 'asset_detail_screen.dart';
 import 'asset_editor_screen.dart';
+import 'trash_screen.dart';
 
 enum VaultSortMode {
   updatedDesc('最近更新'),
@@ -46,11 +51,139 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
   String? _selectedTag;
   bool _favoritesOnly = false;
   VaultSortMode _sortMode = VaultSortMode.updatedDesc;
+  bool _selectionMode = false;
+  final Set<String> _selectedIds = <String>{};
 
   @override
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  void _toggleSelection(String id) {
+    setState(() {
+      if (_selectedIds.contains(id)) {
+        _selectedIds.remove(id);
+        if (_selectedIds.isEmpty) _selectionMode = false;
+      } else {
+        _selectionMode = true;
+        _selectedIds.add(id);
+      }
+    });
+  }
+
+  Future<void> _batchAddTag() async {
+    if (_selectedIds.isEmpty) return;
+    final ctrl = TextEditingController();
+    final tag = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('为已选 ${_selectedIds.length} 项添加标签'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: '标签名称（如：主力、海外）'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
+            child: const Text('添加'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (tag == null || tag.isEmpty) return;
+    await widget.controller.batchAddTag(_selectedIds, tag);
+    if (!mounted) return;
+    setState(() {
+      _selectionMode = false;
+      _selectedIds.clear();
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('已批量添加标签 #$tag')),
+    );
+  }
+
+  Future<void> _batchDelete() async {
+    if (_selectedIds.isEmpty) return;
+    final count = _selectedIds.length;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('移入回收站'),
+        content: Text('确定将选中的 $count 项资产移入回收站吗？可在回收站中随时恢复。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('移入回收站'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await widget.controller.batchDeleteItems(_selectedIds);
+    if (!mounted) return;
+    setState(() {
+      _selectionMode = false;
+      _selectedIds.clear();
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('已将 $count 项资产移入回收站')),
+    );
+  }
+
+  Future<void> _batchExport() async {
+    if (_selectedIds.isEmpty) return;
+    final pwdCtrl = TextEditingController();
+    final pwd = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('加密导出已选 ${_selectedIds.length} 项'),
+        content: TextField(
+          controller: pwdCtrl,
+          obscureText: true,
+          decoration: const InputDecoration(
+            labelText: '导出加密密码（留空则使用当前主密码）',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(pwdCtrl.text),
+            child: const Text('导出 .prism'),
+          ),
+        ],
+      ),
+    );
+    pwdCtrl.dispose();
+    if (pwd == null || !mounted) return;
+    final encrypted = await widget.controller.exportSelectedItemsEncrypted(
+      _selectedIds,
+      exportPassword: pwd,
+    );
+    final bytes = Uint8List.fromList(utf8.encode(encrypted));
+    await FilePicker.saveFile(
+      dialogTitle: '保存选中资产备份',
+      fileName: 'prism-selected-${DateTime.now().millisecondsSinceEpoch}.prism',
+      bytes: bytes,
+    );
+    if (!mounted) return;
+    setState(() {
+      _selectionMode = false;
+      _selectedIds.clear();
+    });
   }
 
   int _expiryScore(VaultItem item) {
@@ -292,6 +425,79 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(width: 8),
+                Material(
+                  color: _selectionMode
+                      ? scheme.primary.withValues(alpha: 0.14)
+                      : scheme.surface,
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.circular(15),
+                    side: BorderSide(
+                      color: _selectionMode
+                          ? scheme.primary.withValues(alpha: 0.45)
+                          : scheme.outline,
+                    ),
+                  ),
+                  child: InkWell(
+                    customBorder: RoundedSuperellipseBorder(
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    onTap: () => setState(() {
+                      _selectionMode = !_selectionMode;
+                      if (!_selectionMode) _selectedIds.clear();
+                    }),
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Tooltip(
+                        message: _selectionMode ? '退出批量管理' : '批量管理',
+                        child: Icon(
+                          _selectionMode
+                              ? Icons.checklist_rtl_rounded
+                              : Icons.checklist_rounded,
+                          size: 20,
+                          color: _selectionMode
+                              ? scheme.primary
+                              : scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Material(
+                  color: scheme.surface,
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.circular(15),
+                    side: BorderSide(color: scheme.outline),
+                  ),
+                  child: InkWell(
+                    customBorder: RoundedSuperellipseBorder(
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => TrashScreen(controller: ctrl),
+                      ),
+                    ),
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Tooltip(
+                        message: '回收站 (${ctrl.deletedItems.length})',
+                        child: Badge(
+                          isLabelVisible: ctrl.deletedItems.isNotEmpty,
+                          label: Text('${ctrl.deletedItems.length}'),
+                          child: Icon(
+                            Icons.delete_outline_rounded,
+                            size: 20,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -417,7 +623,6 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
               _EmptyVaultPlaceholder(
                 hasAnyItems: all.isNotEmpty,
                 onCreate: () => _openEditor(initialCategory: _selectedCategory),
-                onLoadSample: all.isEmpty ? ctrl.loadSampleData : null,
               )
             else
               LayoutBuilder(
@@ -432,7 +637,12 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
                                 child: _AssetGridCard(
                                   item: item,
                                   controller: ctrl,
-                                  onTap: () => _openDetail(item),
+                                  selectionMode: _selectionMode,
+                                  selected: _selectedIds.contains(item.id),
+                                  onLongPress: () => _toggleSelection(item.id),
+                                  onTap: () => _selectionMode
+                                      ? _toggleSelection(item.id)
+                                      : _openDetail(item),
                                 ),
                               ))
                           .toList(),
@@ -450,7 +660,12 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
                               child: _AssetGridCard(
                                 item: item,
                                 controller: ctrl,
-                                onTap: () => _openDetail(item),
+                                selectionMode: _selectionMode,
+                                selected: _selectedIds.contains(item.id),
+                                onLongPress: () => _toggleSelection(item.id),
+                                onTap: () => _selectionMode
+                                    ? _toggleSelection(item.id)
+                                    : _openDetail(item),
                               ),
                             ))
                         .toList(),
@@ -459,43 +674,123 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
               ),
           ],
         ),
-        Positioned(
-          right: 16,
-          bottom: widget.bottomInset + 12,
-          child: PrismGlassSurface(
-            variant: PrismGlassVariant.tinted,
-            tintColor: scheme.primary,
-            elevated: true,
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(24),
-                onTap: () => _openEditor(initialCategory: _selectedCategory),
-                child: const SizedBox(
-                  height: 48,
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 18),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.add_rounded, color: Colors.white, size: 20),
-                        SizedBox(width: 6),
-                        Text(
-                          '新增资产',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14,
+        if (_selectionMode)
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: widget.bottomInset + 12,
+            child: PrismGlassSurface(
+              variant: PrismGlassVariant.regular,
+              elevated: true,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                child: Row(
+                  children: [
+                    TextButton(
+                      onPressed: () {
+                        setState(() {
+                          if (_selectedIds.length == filtered.length) {
+                            _selectedIds.clear();
+                          } else {
+                            _selectedIds
+                              ..clear()
+                              ..addAll(filtered.map((e) => e.id));
+                          }
+                        });
+                      },
+                      child: Text(
+                        _selectedIds.length == filtered.length
+                            ? '取消全选'
+                            : '全选 (${_selectedIds.length})',
+                      ),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      tooltip: '批量收藏',
+                      onPressed: _selectedIds.isEmpty
+                          ? null
+                          : () async {
+                              await ctrl.batchSetFavorite(_selectedIds, true);
+                              if (!mounted) return;
+                              setState(() {
+                                _selectionMode = false;
+                                _selectedIds.clear();
+                              });
+                            },
+                      icon: const Icon(Icons.star_rounded, size: 20),
+                    ),
+                    IconButton(
+                      tooltip: '批量加标签',
+                      onPressed: _selectedIds.isEmpty ? null : _batchAddTag,
+                      icon: const Icon(Icons.label_outline_rounded, size: 20),
+                    ),
+                    IconButton(
+                      tooltip: '批量导出',
+                      onPressed: _selectedIds.isEmpty ? null : _batchExport,
+                      icon: const Icon(Icons.ios_share_rounded, size: 20),
+                    ),
+                    IconButton(
+                      tooltip: '移入回收站',
+                      onPressed: _selectedIds.isEmpty ? null : _batchDelete,
+                      icon: Icon(
+                        Icons.delete_outline_rounded,
+                        size: 20,
+                        color: scheme.error,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: '关闭批量模式',
+                      onPressed: () => setState(() {
+                        _selectionMode = false;
+                        _selectedIds.clear();
+                      }),
+                      icon: const Icon(Icons.close_rounded, size: 20),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          )
+        else
+          Positioned(
+            right: 16,
+            bottom: widget.bottomInset + 12,
+            child: PrismGlassSurface(
+              variant: PrismGlassVariant.tinted,
+              tintColor: scheme.primary,
+              elevated: true,
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(24),
+                  onTap: () => _openEditor(initialCategory: _selectedCategory),
+                  child: const SizedBox(
+                    height: 48,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 18),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.add_rounded,
+                              color: Colors.white, size: 20),
+                          SizedBox(width: 6),
+                          Text(
+                            '新增资产',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
       ],
     );
   }
@@ -505,11 +800,17 @@ class _AssetGridCard extends StatelessWidget {
   final VaultItem item;
   final VaultController controller;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final bool selectionMode;
+  final bool selected;
 
   const _AssetGridCard({
     required this.item,
     required this.controller,
     required this.onTap,
+    this.onLongPress,
+    this.selectionMode = false,
+    this.selected = false,
   });
 
   @override
@@ -650,9 +951,16 @@ class _AssetGridCard extends StatelessWidget {
     }
 
     return Card(
+      shape: selected
+          ? RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: scheme.primary, width: 1.8),
+            )
+          : null,
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
+        onLongPress: onLongPress,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -660,6 +968,18 @@ class _AssetGridCard extends StatelessWidget {
             children: [
               Row(
                 children: [
+                  if (selectionMode) ...[
+                    Icon(
+                      selected
+                          ? Icons.check_circle_rounded
+                          : Icons.radio_button_unchecked_rounded,
+                      color: selected
+                          ? scheme.primary
+                          : scheme.onSurfaceVariant,
+                      size: 22,
+                    ),
+                    const SizedBox(width: 10),
+                  ],
                   AssetAvatar(item: item, size: 42, borderRadius: 12),
                   const SizedBox(width: 12),
                   Expanded(
@@ -803,12 +1123,10 @@ class _MiniPill extends StatelessWidget {
 class _EmptyVaultPlaceholder extends StatelessWidget {
   final bool hasAnyItems;
   final VoidCallback onCreate;
-  final Future<void> Function()? onLoadSample;
 
   const _EmptyVaultPlaceholder({
     required this.hasAnyItems,
     required this.onCreate,
-    this.onLoadSample,
   });
 
   @override
@@ -835,28 +1153,15 @@ class _EmptyVaultPlaceholder extends StatelessWidget {
             Text(
               hasAnyItems
                   ? '尝试更换关键词或清除分类/标签筛选条件'
-                  : '开始记录账号密码、银行卡、虚拟 eSIM 与应用关联关系',
+                  : '开始记录账号密码、银行卡、SIM 卡与资产关联关系',
               textAlign: TextAlign.center,
               style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
             ),
             const SizedBox(height: 16),
-            Wrap(
-              spacing: 10,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: [
-                FilledButton.icon(
-                  onPressed: onCreate,
-                  icon: const Icon(Icons.add_rounded),
-                  label: const Text('新增第一项资产'),
-                ),
-                if (onLoadSample != null)
-                  OutlinedButton.icon(
-                    onPressed: onLoadSample,
-                    icon: const Icon(Icons.auto_awesome_outlined),
-                    label: const Text('加载演示数据'),
-                  ),
-              ],
+            FilledButton.icon(
+              onPressed: onCreate,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('新增第一项资产'),
             ),
           ],
         ),

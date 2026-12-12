@@ -290,6 +290,7 @@ void main() {
       expect(prefs.floatingNavigationBar, isTrue);
       expect(prefs.tabAnimation, TabTransitionPreference.fade);
       expect(prefs.textScaleFactor, 1.0);
+      expect(prefs.expiryNotificationsEnabled, isTrue);
 
       final decoded = AppPreferences.fromJsonString(prefs.toJsonString());
       expect(decoded.theme, AppThemePreference.light);
@@ -300,6 +301,7 @@ void main() {
       expect(decoded.floatingNavigationBar, isTrue);
       expect(decoded.tabAnimation, TabTransitionPreference.fade);
       expect(decoded.textScaleFactor, 1.0);
+      expect(decoded.expiryNotificationsEnabled, isTrue);
 
       final custom = prefs.copyWith(
         theme: AppThemePreference.dark,
@@ -310,6 +312,7 @@ void main() {
         floatingNavigationBar: false,
         tabAnimation: TabTransitionPreference.slide,
         textScaleFactor: 1.1,
+        expiryNotificationsEnabled: false,
       );
       final roundtrip = AppPreferences.fromJsonString(custom.toJsonString());
       expect(roundtrip.theme, AppThemePreference.dark);
@@ -320,6 +323,7 @@ void main() {
       expect(roundtrip.floatingNavigationBar, isFalse);
       expect(roundtrip.tabAnimation, TabTransitionPreference.slide);
       expect(roundtrip.textScaleFactor, closeTo(1.1, 0.001));
+      expect(roundtrip.expiryNotificationsEnabled, isFalse);
     });
   });
 }

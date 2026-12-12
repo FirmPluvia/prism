@@ -190,6 +190,8 @@ void main() {
     await tester.tap(find.text('安全与隐私策略'));
     await tester.pumpAndSettle();
     expect(find.text('禁止系统截屏 (FLAG_SECURE)'), findsOneWidget);
+    expect(find.text('本地到期与保号通知提醒'), findsOneWidget);
+    expect(find.text('Android 系统自动填充服务'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
 
@@ -220,9 +222,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.label_off_outlined), findsOneWidget);
 
-    // Navigate to Vault, verify DeveloperKey sample item, and open editor
+    // Navigate to Vault, verify DeveloperKey sample item, Trash/Batch buttons, and open editor
     await tester.tap(find.text('资产库').first);
     await tester.pumpAndSettle();
+    expect(find.text('加载演示数据'), findsNothing);
+    expect(find.byIcon(Icons.checklist_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.delete_outline_rounded), findsOneWidget);
     expect(find.text('Google 主力邮箱'), findsOneWidget);
     final vaultScrollable = find
         .byWidgetPredicate(
@@ -239,6 +244,9 @@ void main() {
     await tester.tap(find.text('新增资产'));
     await tester.pumpAndSettle();
 
+    expect(find.text('快速模板（可选）'), findsOneWidget);
+    expect(find.text('美区 Apple ID'), findsOneWidget);
+    expect(find.byIcon(Icons.qr_code_scanner_rounded), findsOneWidget);
     expect(find.text('开发密钥'), findsWidgets);
     expect(find.text('证件'), findsWidgets);
     expect(find.text('证书'), findsWidgets);

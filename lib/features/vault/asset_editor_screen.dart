@@ -7,7 +7,9 @@ import '../../core/crypto/password_generator.dart';
 import '../../core/models/asset_category.dart';
 import '../../core/models/custom_field.dart';
 import '../../core/models/vault_item.dart';
+import '../../core/services/qr_decode_service.dart';
 import '../../core/state/vault_controller.dart';
+import '../../core/utils/asset_templates.dart';
 import '../../core/utils/card_utils.dart';
 import '../../core/utils/esim_utils.dart';
 import '../../widgets/app_icon_picker_sheet.dart';
@@ -675,6 +677,122 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
     });
   }
 
+  void _applyTemplate(AssetTemplate tpl) {
+    setState(() {
+      _category = tpl.category;
+      if (_titleCtrl.text.trim().isEmpty) {
+        _titleCtrl.text = tpl.defaultTitle;
+      }
+      if (_subtitleCtrl.text.trim().isEmpty && tpl.defaultSubtitle.isNotEmpty) {
+        _subtitleCtrl.text = tpl.defaultSubtitle;
+      }
+      if (_notesCtrl.text.trim().isEmpty && tpl.notes.isNotEmpty) {
+        _notesCtrl.text = tpl.notes;
+      }
+      for (final tag in tpl.tags) {
+        if (!_tags.contains(tag)) _tags.add(tag);
+      }
+
+      switch (tpl.category) {
+        case AssetCategory.account:
+          final d = AccountDetails.fromMap(tpl.details);
+          if (d.appName.isNotEmpty) _accAppNameCtrl.text = d.appName;
+          if (d.region.isNotEmpty) _accRegionCtrl.text = d.region;
+          if (d.loginMethod.isNotEmpty) _accLoginMethodCtrl.text = d.loginMethod;
+          if (d.website.isNotEmpty) _accSiteCtrl.text = d.website;
+        case AssetCategory.esim:
+          final d = EsimDetails.fromMap(tpl.details);
+          _esimSimType = d.simType == '普通 SIM' ? '普通 SIM' : 'eSIM';
+          if (d.keepAliveRule.isNotEmpty) _esimRuleCtrl.text = d.keepAliveRule;
+          _esimCycleDaysCtrl.text = d.keepAliveCycleDays.toString();
+          _esimStatus = d.status.isEmpty ? '使用中' : d.status;
+        case AssetCategory.bankCard:
+          final d = BankCardDetails.fromMap(tpl.details);
+          if (d.cardType.isNotEmpty) _cardType = d.cardType;
+          if (d.network.isNotEmpty) _cardNetwork = d.network;
+          if (d.currency.isNotEmpty) _cardCurrencyCtrl.text = d.currency;
+        case AssetCategory.developerKey:
+          final d = DeveloperKeyDetails.fromMap(tpl.details);
+          if (d.keyType.isNotEmpty) _devKeyType = d.keyType;
+          if (d.environment.isNotEmpty) _devEnv = d.environment;
+        case AssetCategory.identityDoc:
+          final d = IdentityDocDetails.fromMap(tpl.details);
+          if (d.docType.isNotEmpty) _docType = d.docType;
+        case AssetCategory.certificate:
+          final d = CertificateDetails.fromMap(tpl.details);
+          if (d.certType.isNotEmpty) _certType = d.certType;
+        case AssetCategory.custom:
+          break;
+      }
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('已套用「${tpl.name}」模板')),
+    );
+  }
+
+  Future<void> _scanQrInto(
+    TextEditingController target, {
+    bool parseLpaAfter = false,
+  }) async {
+    if (!QrDecodeService.instance.isSupported) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('当前平台暂不支持本地二维码识别')),
+      );
+      return;
+    }
+    final mode = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                '本地离线识别二维码',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: const Text('拍照扫码识别'),
+                subtitle: const Text('调用系统相机拍摄二维码并离线解析'),
+                onTap: () => Navigator.of(ctx).pop('camera'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('从相册 / 截图识别'),
+                subtitle: const Text('选择本地二维码图片并离线解析'),
+                onTap: () => Navigator.of(ctx).pop('gallery'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (mode == null || !mounted) return;
+    final decoded = mode == 'camera'
+        ? await QrDecodeService.instance.captureAndDecodeQr()
+        : await QrDecodeService.instance.pickImageAndDecodeQr();
+    if (!mounted) return;
+    if (decoded == null || decoded.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('未能识别到有效的二维码内容')),
+      );
+      return;
+    }
+    setState(() => target.text = decoded);
+    if (parseLpaAfter) {
+      _parseLpa();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('已识别并填入二维码内容')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isEditing = widget.editingItem != null;
@@ -710,6 +828,35 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
           children: [
             if (!isEditing) ...[
+              const Text(
+                '快速模板（可选）',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 36,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: AssetTemplate.all.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (_, index) {
+                    final tpl = AssetTemplate.all[index];
+                    return ActionChip(
+                      avatar: Icon(
+                        tpl.category.icon,
+                        size: 15,
+                        color: tpl.category.accentColor,
+                      ),
+                      label: Text(
+                        tpl.name,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      onPressed: () => _applyTemplate(tpl),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 14),
               const Text(
                 '资产类型',
                 style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
@@ -1542,8 +1689,13 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
             const SizedBox(height: 10),
             TextFormField(
               controller: _accTotpCtrl,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: '2FA TOTP 密钥 / otpauth:// 链接',
+                suffixIcon: IconButton(
+                  tooltip: '扫描或识别 2FA 二维码',
+                  onPressed: () => _scanQrInto(_accTotpCtrl),
+                  icon: const Icon(Icons.qr_code_scanner_rounded),
+                ),
               ),
             ),
             const SizedBox(height: 10),
@@ -1842,8 +1994,14 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _esimLpaCtrl,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'LPA 字符串 (LPA:1\$SM-DP+\$激活码)',
+                  suffixIcon: IconButton(
+                    tooltip: '扫描或识别 eSIM 二维码',
+                    onPressed: () =>
+                        _scanQrInto(_esimLpaCtrl, parseLpaAfter: true),
+                    icon: const Icon(Icons.qr_code_scanner_rounded),
+                  ),
                 ),
               ),
               const SizedBox(height: 8),

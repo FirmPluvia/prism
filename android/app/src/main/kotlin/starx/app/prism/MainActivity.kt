@@ -1,20 +1,28 @@
 package starx.app.prism
 
+import android.Manifest
+import android.app.Activity
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
+import android.provider.Settings
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
@@ -24,15 +32,23 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.autofill.AutofillManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.MultiFormatReader
+import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.HybridBinarizer
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -50,6 +66,12 @@ class MainActivity : FlutterFragmentActivity() {
     companion object {
         private const val APPS_CHANNEL = "starx.app.prism/installed_apps"
         private const val SECURITY_CHANNEL = "starx.app.prism/security"
+        private const val NOTIFICATIONS_CHANNEL = "starx.app.prism/notifications"
+        private const val QR_CHANNEL = "starx.app.prism/qr_scanner"
+        private const val AUTOFILL_CHANNEL = "starx.app.prism/autofill"
+        private const val EXPIRY_CHANNEL_ID = "prism_expiry_reminders"
+        private const val REQ_CAPTURE_QR = 9001
+        private const val REQ_POST_NOTIFICATIONS = 9002
         private const val ICON_SIZE_PX = 96
 
         private const val PREFS_SECURITY = "prism_security_prefs"
@@ -68,6 +90,8 @@ class MainActivity : FlutterFragmentActivity() {
 
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var pendingQrResult: MethodChannel.Result? = null
+    private var pendingNotificationResult: MethodChannel.Result? = null
     private var privacyShieldView: FrameLayout? = null
     private var privacyShieldCard: GradientDrawable? = null
     private var privacyShieldIcon: ImageView? = null
@@ -314,6 +338,212 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, NOTIFICATIONS_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "requestPermission" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            val granted = ContextCompat.checkSelfPermission(
+                                this,
+                                Manifest.permission.POST_NOTIFICATIONS,
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (granted) {
+                                result.success(true)
+                            } else {
+                                pendingNotificationResult = result
+                                ActivityCompat.requestPermissions(
+                                    this,
+                                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                                    REQ_POST_NOTIFICATIONS,
+                                )
+                            }
+                        } else {
+                            result.success(true)
+                        }
+                    }
+
+                    "showExpiryReminder" -> {
+                        val count = call.argument<Number>("count")?.toInt() ?: 0
+                        val summary = call.argument<String>("summary") ?: ""
+                        result.success(showExpiryReminderNotification(count, summary))
+                    }
+
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, QR_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "decodeQrBytes" -> {
+                        val bytes = call.argument<ByteArray>("bytes")
+                        if (bytes == null || bytes.isEmpty()) {
+                            result.success(null)
+                            return@setMethodCallHandler
+                        }
+                        executor.execute {
+                            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                            val decoded = if (bitmap != null) {
+                                val text = decodeQrFromBitmap(bitmap)
+                                bitmap.recycle()
+                                text
+                            } else {
+                                null
+                            }
+                            mainHandler.post { result.success(decoded) }
+                        }
+                    }
+
+                    "captureQr" -> {
+                        if (pendingQrResult != null) {
+                            result.success(null)
+                            return@setMethodCallHandler
+                        }
+                        val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+                        if (intent.resolveActivity(packageManager) == null) {
+                            result.success(null)
+                            return@setMethodCallHandler
+                        }
+                        pendingQrResult = result
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(intent, REQ_CAPTURE_QR)
+                    }
+
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, AUTOFILL_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "syncAccounts" -> {
+                        @Suppress("UNCHECKED_CAST")
+                        val accounts =
+                            call.argument<List<Map<String, Any?>>>("accounts") ?: emptyList()
+                        PrismAutofillBridge.syncAccounts(accounts)
+                        result.success(true)
+                    }
+
+                    "clearAccounts" -> {
+                        PrismAutofillBridge.clear()
+                        result.success(true)
+                    }
+
+                    "isAutofillServiceEnabled" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            val afm = getSystemService(AutofillManager::class.java)
+                            result.success(afm?.hasEnabledAutofillServices() == true)
+                        } else {
+                            result.success(false)
+                        }
+                    }
+
+                    "openAutofillSettings" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            val intent = Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE).apply {
+                                data = Uri.parse("package:$packageName")
+                            }
+                            startActivity(intent)
+                            result.success(true)
+                        } else {
+                            result.success(false)
+                        }
+                    }
+
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_CAPTURE_QR) {
+            val pending = pendingQrResult
+            pendingQrResult = null
+            if (pending == null) return
+            if (resultCode != Activity.RESULT_OK) {
+                pending.success(null)
+                return
+            }
+            @Suppress("DEPRECATION")
+            val bitmap = data?.extras?.get("data") as? Bitmap
+            if (bitmap == null) {
+                pending.success(null)
+                return
+            }
+            executor.execute {
+                val decoded = decodeQrFromBitmap(bitmap)
+                mainHandler.post { pending.success(decoded) }
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_POST_NOTIFICATIONS) {
+            val granted = grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            pendingNotificationResult?.success(granted)
+            pendingNotificationResult = null
+        }
+    }
+
+    private fun decodeQrFromBitmap(bitmap: Bitmap): String? {
+        return try {
+            val w = bitmap.width
+            val h = bitmap.height
+            val pixels = IntArray(w * h)
+            bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+            val source = RGBLuminanceSource(w, h, pixels)
+            val binary = BinaryBitmap(HybridBinarizer(source))
+            MultiFormatReader().decode(binary).text
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun showExpiryReminderNotification(count: Int, summary: String): Boolean {
+        if (count <= 0) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return false
+        }
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                EXPIRY_CHANNEL_ID,
+                "资产到期与保号提醒",
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = "用于提醒 SIM 卡保号、开发密钥轮换、证件与证书即将到期"
+            }
+            nm.createNotificationChannel(channel)
+        }
+        val contentText = if (summary.isNotBlank()) {
+            summary
+        } else {
+            "有 $count 项资产即将到期或需要保号打卡，请及时查看。"
+        }
+        val notification = NotificationCompat.Builder(this, EXPIRY_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle("棱镜 · 到期与保号提醒")
+            .setContentText(contentText)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(contentText))
+            .setAutoCancel(true)
+            .build()
+        NotificationManagerCompat.from(this).notify(1001, notification)
+        return true
     }
 
     override fun onDestroy() {
