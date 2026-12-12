@@ -2,13 +2,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/constants/app_theme.dart';
 import '../core/models/vault_item.dart';
+import '../core/storage/vault_storage.dart';
 import '../core/utils/clipboard_helper.dart';
 import '../core/utils/esim_utils.dart';
+import 'cartoon_theme_decor.dart';
 
 class EsimCardVisual extends StatelessWidget {
   final EsimDetails esim;
   final bool privacyMask;
   final bool autoClearClipboard;
+  final ThemePresetPreference? themePreset;
   final VoidCallback? onShowQr;
   final VoidCallback? onCheckInKeepAlive;
 
@@ -17,6 +20,7 @@ class EsimCardVisual extends StatelessWidget {
     required this.esim,
     this.privacyMask = true,
     this.autoClearClipboard = true,
+    this.themePreset,
     this.onShowQr,
     this.onCheckInKeepAlive,
   });
@@ -80,9 +84,11 @@ class EsimCardVisual extends StatelessWidget {
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Stack(
         children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
           Row(
             children: [
               Container(
@@ -253,6 +259,22 @@ class EsimCardVisual extends StatelessWidget {
               ],
             ),
           ],
+        ],
+      ),
+          if (themePreset != null && themePreset!.isCartoon)
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: 0.72,
+                  child: CartoonCornerDoodle(
+                    preset: themePreset!,
+                    size: 34,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

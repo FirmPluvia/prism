@@ -6,6 +6,8 @@ import 'package:prism_ui/prism_ui.dart' as pui;
 
 import '../core/constants/preset_icons.dart';
 import '../core/services/installed_apps_service.dart';
+import '../core/storage/vault_storage.dart';
+import 'cartoon_theme_decor.dart';
 
 enum _PickerTab { installedApps, presetSymbols }
 
@@ -313,15 +315,40 @@ class _AppIconPickerSheetState extends State<_AppIconPickerSheet> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Container(
-                              width: 46,
-                              height: 46,
-                              decoration: BoxDecoration(
-                                color: effectiveAccent.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(13),
-                              ),
-                              child: Icon(opt.icon,
-                                  color: effectiveAccent, size: 24),
+                            Builder(
+                              builder: (_) {
+                                final mascot = switch (opt.key) {
+                                  'cartoon_cloud' =>
+                                    ThemePresetPreference.cinnamoroll,
+                                  'cartoon_strawberry' =>
+                                    ThemePresetPreference.strawberrySouffle,
+                                  'cartoon_kuromi' =>
+                                    ThemePresetPreference.blackberryKuromi,
+                                  'cartoon_pudding' =>
+                                    ThemePresetPreference.caramelPudding,
+                                  _ => null,
+                                };
+                                if (mascot != null) {
+                                  return CartoonMascotBadge(
+                                    preset: mascot,
+                                    size: 46,
+                                  );
+                                }
+                                return Container(
+                                  width: 46,
+                                  height: 46,
+                                  decoration: BoxDecoration(
+                                    color:
+                                        effectiveAccent.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(13),
+                                  ),
+                                  child: Icon(
+                                    opt.icon,
+                                    color: effectiveAccent,
+                                    size: 24,
+                                  ),
+                                );
+                              },
                             ),
                             const SizedBox(height: 6),
                             Text(

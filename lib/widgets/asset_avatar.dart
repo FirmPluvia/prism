@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import '../core/constants/preset_icons.dart';
 import '../core/models/asset_category.dart';
 import '../core/models/vault_item.dart';
+import '../core/storage/vault_storage.dart';
+import 'cartoon_theme_decor.dart';
 
 class AssetAvatar extends StatelessWidget {
   static final Map<String, Uint8List> _decodedCache = <String, Uint8List>{};
@@ -79,6 +81,17 @@ class AssetAvatar extends StatelessWidget {
           gaplessPlayback: true,
         ),
       );
+    }
+
+    final cartoonMascot = switch (presetIconKey) {
+      'cartoon_cloud' => ThemePresetPreference.cinnamoroll,
+      'cartoon_strawberry' => ThemePresetPreference.strawberrySouffle,
+      'cartoon_kuromi' => ThemePresetPreference.blackberryKuromi,
+      'cartoon_pudding' => ThemePresetPreference.caramelPudding,
+      _ => null,
+    };
+    if (cartoonMascot != null) {
+      return CartoonMascotBadge(preset: cartoonMascot, size: size);
     }
 
     final preset = PresetIcons.byKey(presetIconKey);

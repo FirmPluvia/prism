@@ -260,6 +260,7 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
                   card: item.bankCardDetails,
                   privacyMask: mask,
                   autoClearClipboard: autoClear,
+                  themePreset: ctrl.prefs.themePreset,
                 ),
                 const SizedBox(height: 14),
               ],
@@ -277,6 +278,7 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
                     esim: esim,
                     privacyMask: mask,
                     autoClearClipboard: autoClear,
+                    themePreset: ctrl.prefs.themePreset,
                     onShowQr: lpa.isEmpty
                         ? null
                         : () => showEsimLpaQrDialog(

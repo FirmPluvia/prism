@@ -50,6 +50,14 @@ class PresetIcons {
     PresetIconOption(key: 'icecream', label: '雪糕', icon: Icons.icecream_outlined),
     PresetIconOption(key: 'palette', label: '手账', icon: Icons.palette_outlined),
     PresetIconOption(key: 'camera', label: '拍照', icon: Icons.camera_alt_outlined),
+    PresetIconOption(key: 'cartoon_cloud', label: '云朵萌宠', icon: Icons.cloud_rounded),
+    PresetIconOption(key: 'cartoon_strawberry', label: '草莓萌宠', icon: Icons.favorite_rounded),
+    PresetIconOption(key: 'cartoon_kuromi', label: '黑莓萌宠', icon: Icons.auto_awesome_rounded),
+    PresetIconOption(key: 'cartoon_pudding', label: '布丁萌宠', icon: Icons.star_rounded),
+    PresetIconOption(key: 'cookie', label: '小曲奇', icon: Icons.cookie_outlined),
+    PresetIconOption(key: 'crown', label: '小皇冠', icon: Icons.workspace_premium_outlined),
+    PresetIconOption(key: 'rainbow', label: '彩虹', icon: Icons.looks_rounded),
+    PresetIconOption(key: 'magic', label: '魔法棒', icon: Icons.auto_fix_high_rounded),
   ];
 
   static PresetIconOption? byKey(String? key) {

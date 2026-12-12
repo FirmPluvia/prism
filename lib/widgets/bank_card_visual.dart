@@ -1,19 +1,23 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/models/vault_item.dart';
+import '../core/storage/vault_storage.dart';
 import '../core/utils/card_utils.dart';
 import '../core/utils/clipboard_helper.dart';
+import 'cartoon_theme_decor.dart';
 
 class BankCardVisual extends StatefulWidget {
   final BankCardDetails card;
   final bool privacyMask;
   final bool autoClearClipboard;
+  final ThemePresetPreference? themePreset;
 
   const BankCardVisual({
     super.key,
     required this.card,
     this.privacyMask = true,
     this.autoClearClipboard = true,
+    this.themePreset,
   });
 
   @override
@@ -58,9 +62,11 @@ class _BankCardVisualState extends State<BankCardVisual> {
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Stack(
         children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
           Row(
             children: [
               Expanded(
@@ -184,6 +190,22 @@ class _BankCardVisualState extends State<BankCardVisual> {
               ),
             ],
           ),
+        ],
+      ),
+          if (widget.themePreset != null && widget.themePreset!.isCartoon)
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: 0.72,
+                  child: CartoonCornerDoodle(
+                    preset: widget.themePreset!,
+                    size: 34,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
