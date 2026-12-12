@@ -76,6 +76,23 @@ enum TabTransitionPreference {
   }
 }
 
+enum ThemePresetPreference {
+  minimalDefault('minimalDefault', '简约默认'),
+  cinnamoroll('cinnamoroll', '云朵苏打');
+
+  final String id;
+  final String label;
+
+  const ThemePresetPreference(this.id, this.label);
+
+  static ThemePresetPreference fromId(String? id) {
+    for (final v in values) {
+      if (v.id == id) return v;
+    }
+    return ThemePresetPreference.minimalDefault;
+  }
+}
+
 class AppPreferences {
   final AppThemePreference theme;
   final LiquidGlassPreference liquidGlass;
@@ -91,6 +108,7 @@ class AppPreferences {
   final TabTransitionPreference tabAnimation;
   final double textScaleFactor;
   final bool expiryNotificationsEnabled;
+  final ThemePresetPreference themePreset;
 
   const AppPreferences({
     this.theme = AppThemePreference.light,
@@ -107,6 +125,7 @@ class AppPreferences {
     this.tabAnimation = TabTransitionPreference.fade,
     this.textScaleFactor = 1.0,
     this.expiryNotificationsEnabled = true,
+    this.themePreset = ThemePresetPreference.minimalDefault,
   });
 
   AppPreferences copyWith({
@@ -124,6 +143,7 @@ class AppPreferences {
     TabTransitionPreference? tabAnimation,
     double? textScaleFactor,
     bool? expiryNotificationsEnabled,
+    ThemePresetPreference? themePreset,
   }) {
     return AppPreferences(
       theme: theme ?? this.theme,
@@ -142,6 +162,7 @@ class AppPreferences {
       textScaleFactor: textScaleFactor ?? this.textScaleFactor,
       expiryNotificationsEnabled:
           expiryNotificationsEnabled ?? this.expiryNotificationsEnabled,
+      themePreset: themePreset ?? this.themePreset,
     );
   }
 
@@ -160,6 +181,7 @@ class AppPreferences {
         'tabAnimation': tabAnimation.id,
         'textScaleFactor': textScaleFactor,
         'expiryNotificationsEnabled': expiryNotificationsEnabled,
+        'themePreset': themePreset.id,
       };
 
   String toJsonString() => jsonEncode(toJson());
@@ -184,6 +206,8 @@ class AppPreferences {
       textScaleFactor: scale.clamp(0.85, 1.25).toDouble(),
       expiryNotificationsEnabled:
           json['expiryNotificationsEnabled'] as bool? ?? true,
+      themePreset:
+          ThemePresetPreference.fromId(json['themePreset'] as String?),
     );
   }
 

@@ -291,6 +291,7 @@ void main() {
       expect(prefs.tabAnimation, TabTransitionPreference.fade);
       expect(prefs.textScaleFactor, 1.0);
       expect(prefs.expiryNotificationsEnabled, isTrue);
+      expect(prefs.themePreset, ThemePresetPreference.minimalDefault);
 
       final decoded = AppPreferences.fromJsonString(prefs.toJsonString());
       expect(decoded.theme, AppThemePreference.light);
@@ -302,6 +303,7 @@ void main() {
       expect(decoded.tabAnimation, TabTransitionPreference.fade);
       expect(decoded.textScaleFactor, 1.0);
       expect(decoded.expiryNotificationsEnabled, isTrue);
+      expect(decoded.themePreset, ThemePresetPreference.minimalDefault);
 
       final custom = prefs.copyWith(
         theme: AppThemePreference.dark,
@@ -313,6 +315,7 @@ void main() {
         tabAnimation: TabTransitionPreference.slide,
         textScaleFactor: 1.1,
         expiryNotificationsEnabled: false,
+        themePreset: ThemePresetPreference.cinnamoroll,
       );
       final roundtrip = AppPreferences.fromJsonString(custom.toJsonString());
       expect(roundtrip.theme, AppThemePreference.dark);
@@ -324,6 +327,7 @@ void main() {
       expect(roundtrip.tabAnimation, TabTransitionPreference.slide);
       expect(roundtrip.textScaleFactor, closeTo(1.1, 0.001));
       expect(roundtrip.expiryNotificationsEnabled, isFalse);
+      expect(roundtrip.themePreset, ThemePresetPreference.cinnamoroll);
     });
   });
 }

@@ -38,6 +38,9 @@ class PresetIcons {
     PresetIconOption(key: 'work', label: '办公', icon: Icons.work_outline_rounded),
     PresetIconOption(key: 'home', label: '家庭', icon: Icons.home_outlined),
     PresetIconOption(key: 'star', label: '常用', icon: Icons.star_outline_rounded),
+    PresetIconOption(key: 'heart', label: '喜爱', icon: Icons.favorite_border_rounded),
+    PresetIconOption(key: 'cake', label: '甜品', icon: Icons.cake_outlined),
+    PresetIconOption(key: 'pets', label: '萌宠', icon: Icons.pets_rounded),
   ];
 
   static PresetIconOption? byKey(String? key) {

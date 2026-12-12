@@ -76,11 +76,13 @@ class _PrismAppState extends State<PrismApp> with WidgetsBindingObserver {
           theme: PrismTheme.light(
             primaryColorValue: prefs.primaryColorValue,
             colorStyle: prefs.colorStyle,
+            themePreset: prefs.themePreset,
           ),
           darkTheme: PrismTheme.dark(
             primaryColorValue: prefs.primaryColorValue,
             colorStyle: prefs.colorStyle,
             pureBlack: prefs.pureBlack,
+            themePreset: prefs.themePreset,
           ),
           themeMode: _controller.themeMode,
           localizationsDelegates: const [

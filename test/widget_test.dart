@@ -156,18 +156,30 @@ void main() {
     expect(controller.hasSampleData, isTrue);
     expect(controller.activeItems, isNotEmpty);
 
-    // Open Appearance secondary page and test nav bar + tab animation toggles
+    // Open Appearance secondary page and test theme preset, nav bar + tab animation toggles
     await tester.tap(find.text('外观与液态玻璃'));
     await tester.pumpAndSettle();
+    expect(find.text('主题预设'), findsOneWidget);
+    expect(find.text('云朵苏打'), findsOneWidget);
+    await tester.tap(find.text('云朵苏打'));
+    await tester.pumpAndSettle();
+    expect(controller.prefs.themePreset, ThemePresetPreference.cinnamoroll);
+    await tester.tap(find.text('简约默认'));
+    await tester.pumpAndSettle();
+    expect(controller.prefs.themePreset, ThemePresetPreference.minimalDefault);
     expect(find.text('纯黑暗夜模式 (AMOLED)'), findsOneWidget);
     expect(find.text('配色风格'), findsOneWidget);
     expect(find.text('液态玻璃质感'), findsOneWidget);
     expect(find.text('底部导航栏样式'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('平滑动效'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('平滑动效'));
     await tester.pumpAndSettle();
     expect(controller.prefs.tabAnimation, TabTransitionPreference.slide);
 
+    await tester.ensureVisible(find.text('经典停靠底栏'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('经典停靠底栏'));
     await tester.pumpAndSettle();
     expect(controller.prefs.floatingNavigationBar, isFalse);

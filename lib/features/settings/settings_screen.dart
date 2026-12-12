@@ -337,6 +337,62 @@ class AppearanceSettingsScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      const _SectionLabel('主题预设'),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _ThemePresetOptionCard(
+                              title: '简约默认',
+                              subtitle: '克制纯净白',
+                              primaryColor: const Color(0xFF2563EB),
+                              secondaryColor: const Color(0xFFE6ECF4),
+                              selected: prefs.themePreset ==
+                                  ThemePresetPreference.minimalDefault,
+                              onTap: () => ctrl.updatePreferences(
+                                prefs.copyWith(
+                                  themePreset:
+                                      ThemePresetPreference.minimalDefault,
+                                  primaryColorValue: 0xFF2563EB,
+                                  colorStyle: ColorStylePreference.vivid,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _ThemePresetOptionCard(
+                              title: '云朵苏打',
+                              subtitle: '玉桂狗风 · 奶蓝',
+                              primaryColor: PrismColors.cloudSodaSky,
+                              secondaryColor: PrismColors.cloudSodaPink,
+                              selected: prefs.themePreset ==
+                                  ThemePresetPreference.cinnamoroll,
+                              onTap: () => ctrl.updatePreferences(
+                                prefs.copyWith(
+                                  themePreset:
+                                      ThemePresetPreference.cinnamoroll,
+                                  primaryColorValue: 0xFF5AAFE8,
+                                  theme: AppThemePreference.light,
+                                  pureBlack: false,
+                                  colorStyle: ColorStylePreference.soft,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       const _SectionLabel('主题风格'),
                       const SizedBox(height: 6),
                       pui.SegmentedControl<AppThemePreference>(
@@ -1285,6 +1341,116 @@ class _PrismSwitchRow extends StatelessWidget {
             const SizedBox(width: 12),
             pui.Switch(value: value, onChanged: onChanged),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ThemePresetOptionCard extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final Color primaryColor;
+  final Color secondaryColor;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ThemePresetOptionCard({
+    required this.title,
+    required this.subtitle,
+    required this.primaryColor,
+    required this.secondaryColor,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: selected
+          ? primaryColor.withValues(alpha: 0.12)
+          : scheme.surfaceContainerLow,
+      shape: RoundedSuperellipseBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: selected ? primaryColor : scheme.outline,
+          width: selected ? 1.6 : 1,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 28,
+                height: 22,
+                child: Stack(
+                  children: [
+                    Positioned(
+                      left: 0,
+                      top: 2,
+                      child: Container(
+                        width: 18,
+                        height: 18,
+                        decoration: BoxDecoration(
+                          color: primaryColor,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: 0,
+                      top: 2,
+                      child: Container(
+                        width: 16,
+                        height: 16,
+                        decoration: BoxDecoration(
+                          color: secondaryColor,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white,
+                            width: 1.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: selected ? primaryColor : scheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
