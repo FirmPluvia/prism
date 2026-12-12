@@ -346,20 +346,21 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 DecoratedBox(
                   decoration: ShapeDecoration(
                     color: scheme.surface,
                     shape: RoundedSuperellipseBorder(
-                      borderRadius: BorderRadius.circular(15),
+                      borderRadius: BorderRadius.circular(14),
                       side: BorderSide(color: scheme.outline),
                     ),
                   ),
                   child: SizedBox(
-                    width: 44,
-                    height: 44,
+                    width: 40,
+                    height: 40,
                     child: PopupMenuButton<VaultSortMode>(
                       tooltip: '排序：${_sortMode.label}',
+                      padding: EdgeInsets.zero,
                       initialValue: _sortMode,
                       onSelected: (mode) => setState(() => _sortMode = mode),
                       icon: Icon(
@@ -394,13 +395,13 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 Material(
                   color: _favoritesOnly
                       ? PrismColors.amberAccent.withValues(alpha: 0.14)
                       : scheme.surface,
                   shape: RoundedSuperellipseBorder(
-                    borderRadius: BorderRadius.circular(15),
+                    borderRadius: BorderRadius.circular(14),
                     side: BorderSide(
                       color: _favoritesOnly
                           ? PrismColors.amberAccent.withValues(alpha: 0.45)
@@ -409,35 +410,37 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
                   ),
                   child: InkWell(
                     customBorder: RoundedSuperellipseBorder(
-                      borderRadius: BorderRadius.circular(15),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     onTap: () =>
                         setState(() => _favoritesOnly = !_favoritesOnly),
                     child: SizedBox(
-                      width: 44,
-                      height: 44,
+                      width: 40,
+                      height: 40,
                       child: Tooltip(
                         message: _favoritesOnly ? '显示全部' : '仅看收藏',
-                        child: Icon(
-                          _favoritesOnly
-                              ? Icons.star_rounded
-                              : Icons.star_border_rounded,
-                          size: 20,
-                          color: _favoritesOnly
-                              ? PrismColors.amberAccent
-                              : scheme.onSurfaceVariant,
+                        child: Center(
+                          child: Icon(
+                            _favoritesOnly
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
+                            size: 20,
+                            color: _favoritesOnly
+                                ? PrismColors.amberAccent
+                                : scheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 Material(
                   color: _selectionMode
                       ? scheme.primary.withValues(alpha: 0.14)
                       : scheme.surface,
                   shape: RoundedSuperellipseBorder(
-                    borderRadius: BorderRadius.circular(15),
+                    borderRadius: BorderRadius.circular(14),
                     side: BorderSide(
                       color: _selectionMode
                           ? scheme.primary.withValues(alpha: 0.45)
@@ -446,40 +449,42 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
                   ),
                   child: InkWell(
                     customBorder: RoundedSuperellipseBorder(
-                      borderRadius: BorderRadius.circular(15),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     onTap: () => setState(() {
                       _selectionMode = !_selectionMode;
                       if (!_selectionMode) _selectedIds.clear();
                     }),
                     child: SizedBox(
-                      width: 44,
-                      height: 44,
+                      width: 40,
+                      height: 40,
                       child: Tooltip(
                         message: _selectionMode ? '退出批量管理' : '批量管理',
-                        child: Icon(
-                          _selectionMode
-                              ? Icons.checklist_rtl_rounded
-                              : Icons.checklist_rounded,
-                          size: 20,
-                          color: _selectionMode
-                              ? scheme.primary
-                              : scheme.onSurfaceVariant,
+                        child: Center(
+                          child: Icon(
+                            _selectionMode
+                                ? Icons.checklist_rtl_rounded
+                                : Icons.checklist_rounded,
+                            size: 20,
+                            color: _selectionMode
+                                ? scheme.primary
+                                : scheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 Material(
                   color: scheme.surface,
                   shape: RoundedSuperellipseBorder(
-                    borderRadius: BorderRadius.circular(15),
+                    borderRadius: BorderRadius.circular(14),
                     side: BorderSide(color: scheme.outline),
                   ),
                   child: InkWell(
                     customBorder: RoundedSuperellipseBorder(
-                      borderRadius: BorderRadius.circular(15),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(
@@ -487,17 +492,19 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
                       ),
                     ),
                     child: SizedBox(
-                      width: 44,
-                      height: 44,
+                      width: 40,
+                      height: 40,
                       child: Tooltip(
                         message: '回收站 (${ctrl.deletedItems.length})',
-                        child: Badge(
-                          isLabelVisible: ctrl.deletedItems.isNotEmpty,
-                          label: Text('${ctrl.deletedItems.length}'),
-                          child: Icon(
-                            Icons.delete_outline_rounded,
-                            size: 20,
-                            color: scheme.onSurfaceVariant,
+                        child: Center(
+                          child: Badge(
+                            isLabelVisible: ctrl.deletedItems.isNotEmpty,
+                            label: Text('${ctrl.deletedItems.length}'),
+                            child: Icon(
+                              Icons.delete_outline_rounded,
+                              size: 20,
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
                       ),
