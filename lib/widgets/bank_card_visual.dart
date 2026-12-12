@@ -1,5 +1,9 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../core/constants/bank_card_styles.dart';
 import '../core/models/vault_item.dart';
 import '../core/storage/vault_storage.dart';
 import '../core/utils/card_utils.dart';
@@ -27,6 +31,15 @@ class BankCardVisual extends StatefulWidget {
 class _BankCardVisualState extends State<BankCardVisual> {
   bool _revealed = false;
 
+  Uint8List? _decodeCardImage(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return base64Decode(raw);
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = widget.card;
@@ -40,33 +53,54 @@ class _BankCardVisualState extends State<BankCardVisual> {
     final detectedNetwork = c.network.isNotEmpty
         ? c.network
         : CardUtils.detectNetwork(c.cardNumber);
+    final stylePreset = BankCardStyles.resolve(c);
+    final customImageBytes = c.cardStyleKey == 'custom_image'
+        ? _decodeCardImage(c.customCardImageBase64)
+        : null;
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF1E293B),
-            Color(0xFF0F172A),
-          ],
+          colors: stylePreset.colors,
         ),
+        image: customImageBytes != null
+            ? DecorationImage(
+                image: MemoryImage(customImageBytes),
+                fit: BoxFit.cover,
+              )
+            : null,
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.14),
+            color: stylePreset.colors.last.withValues(alpha: 0.24),
             blurRadius: 20,
             offset: const Offset(0, 8),
           ),
         ],
       ),
-      child: Stack(
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: customImageBytes != null
+            ? BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.30),
+                    Colors.black.withValues(alpha: 0.56),
+                  ],
+                ),
+              )
+            : null,
+        child: Stack(
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
           Row(
             children: [
               Expanded(
@@ -208,6 +242,7 @@ class _BankCardVisualState extends State<BankCardVisual> {
             ),
         ],
       ),
+    ),
     );
   }
 }

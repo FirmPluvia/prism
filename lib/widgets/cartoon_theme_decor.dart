@@ -327,9 +327,9 @@ class _CartoonMotifBackdropPainter extends CustomPainter {
 
     // Soft pastel corner blobs
     canvas.drawCircle(
-      Offset(size.width * 0.92, size.height * 0.08),
-      92,
-      Paint()..color = primary.withValues(alpha: baseAlpha),
+      Offset(size.width * 0.94, size.height * 0.26),
+      84,
+      Paint()..color = primary.withValues(alpha: baseAlpha * 0.85),
     );
     canvas.drawCircle(
       Offset(size.width * 0.06, size.height * 0.84),
@@ -341,10 +341,10 @@ class _CartoonMotifBackdropPainter extends CustomPainter {
     final sPaint = Paint()..color = secondary.withValues(alpha: motifAlpha);
 
     // Floating cartoon motifs (clouds, sparkles, hearts, stars)
-    _drawCloud(canvas, Offset(size.width * 0.16, size.height * 0.18), 26, pPaint);
-    _drawCloud(canvas, Offset(size.width * 0.82, size.height * 0.68), 30, sPaint);
-    _drawSparkle(canvas, Offset(size.width * 0.78, size.height * 0.22), 11, sPaint);
-    _drawSparkle(canvas, Offset(size.width * 0.22, size.height * 0.54), 9, pPaint);
+    _drawCloud(canvas, Offset(size.width * 0.16, size.height * 0.30), 26, pPaint);
+    _drawCloud(canvas, Offset(size.width * 0.82, size.height * 0.70), 30, sPaint);
+    _drawSparkle(canvas, Offset(size.width * 0.78, size.height * 0.34), 11, sPaint);
+    _drawSparkle(canvas, Offset(size.width * 0.22, size.height * 0.56), 9, pPaint);
     _drawSparkle(canvas, Offset(size.width * 0.65, size.height * 0.88), 10, pPaint);
 
     if (preset == ThemePresetPreference.strawberrySouffle ||

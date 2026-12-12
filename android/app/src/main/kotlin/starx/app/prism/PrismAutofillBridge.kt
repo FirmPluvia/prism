@@ -1,5 +1,7 @@
 package starx.app.prism
 
+import android.content.Context
+import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 
 data class AutofillAccountEntry(
@@ -11,6 +13,10 @@ data class AutofillAccountEntry(
     val website: String,
     val appName: String,
 ) {
+    val titleLower: String = title.lowercase()
+    val websiteLower: String = website.lowercase()
+    val appNameLower: String = appName.lowercase()
+
     val primaryIdentifier: String
         get() = when {
             username.isNotEmpty() -> username
@@ -21,6 +27,11 @@ data class AutofillAccountEntry(
 
 object PrismAutofillBridge {
     private val unlockedAccounts = CopyOnWriteArrayList<AutofillAccountEntry>()
+
+    fun vaultFile(context: Context): File {
+        val dataRoot = context.filesDir.parentFile ?: context.filesDir
+        return File(dataRoot, "app_flutter/prism_vault/vault.prism")
+    }
 
     fun syncAccounts(rawList: List<Map<String, Any?>>) {
         val next = rawList.mapNotNull { m ->
@@ -46,6 +57,11 @@ object PrismAutofillBridge {
         }
         unlockedAccounts.clear()
         unlockedAccounts.addAll(next)
+    }
+
+    fun syncEntries(entries: List<AutofillAccountEntry>) {
+        unlockedAccounts.clear()
+        unlockedAccounts.addAll(entries)
     }
 
     fun clear() {

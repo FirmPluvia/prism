@@ -100,6 +100,7 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
 
         return Scaffold(
           appBar: AppBar(
+            toolbarHeight: 62,
             leadingWidth: 44,
             titleSpacing: 4,
             title: Text(
@@ -113,129 +114,131 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
               ),
             ),
             actions: [
-              PrismGlassSurface(
-                variant: PrismGlassVariant.regular,
-                elevated: true,
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: SizedBox(
-                    height: 38,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            tooltip: item.isFavorite ? '取消收藏' : '收藏',
-                            visualDensity: VisualDensity.compact,
-                            constraints: const BoxConstraints(
-                              minWidth: 34,
-                              minHeight: 34,
-                            ),
-                            padding: EdgeInsets.zero,
-                            onPressed: () => ctrl.toggleFavorite(item.id),
-                            icon: Icon(
-                              item.isFavorite
-                                  ? Icons.star_rounded
-                                  : Icons.star_border_rounded,
-                              size: 19,
-                              color: item.isFavorite
-                                  ? PrismColors.amberAccent
-                                  : null,
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: '编辑',
-                            visualDensity: VisualDensity.compact,
-                            constraints: const BoxConstraints(
-                              minWidth: 34,
-                              minHeight: 34,
-                            ),
-                            padding: EdgeInsets.zero,
-                            onPressed: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => AssetEditorScreen(
-                                  controller: ctrl,
-                                  editingItem: item,
-                                ),
+              Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 6, right: 12),
+                child: PrismGlassSurface(
+                  variant: PrismGlassVariant.regular,
+                  elevated: false,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: SizedBox(
+                      height: 38,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: item.isFavorite ? '取消收藏' : '收藏',
+                              visualDensity: VisualDensity.compact,
+                              constraints: const BoxConstraints(
+                                minWidth: 34,
+                                minHeight: 34,
+                              ),
+                              padding: EdgeInsets.zero,
+                              onPressed: () => ctrl.toggleFavorite(item.id),
+                              icon: Icon(
+                                item.isFavorite
+                                    ? Icons.star_rounded
+                                    : Icons.star_border_rounded,
+                                size: 19,
+                                color: item.isFavorite
+                                    ? PrismColors.amberAccent
+                                    : null,
                               ),
                             ),
-                            icon: const Icon(Icons.edit_outlined, size: 19),
-                          ),
-                          PopupMenuButton<String>(
-                            tooltip: '更多操作',
-                            icon: const Icon(Icons.more_horiz_rounded, size: 19),
-                            constraints: const BoxConstraints(
-                              minWidth: 34,
-                              minHeight: 34,
+                            IconButton(
+                              tooltip: '编辑',
+                              visualDensity: VisualDensity.compact,
+                              constraints: const BoxConstraints(
+                                minWidth: 34,
+                                minHeight: 34,
+                              ),
+                              padding: EdgeInsets.zero,
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => AssetEditorScreen(
+                                    controller: ctrl,
+                                    editingItem: item,
+                                  ),
+                                ),
+                              ),
+                              icon: const Icon(Icons.edit_outlined, size: 19),
                             ),
-                            padding: EdgeInsets.zero,
-                            onSelected: (action) {
-                              if (action == 'graph' &&
-                                  widget.onOpenGraphForItem != null) {
-                                Navigator.of(context).pop();
-                                widget.onOpenGraphForItem!(item.id);
-                              } else if (action == 'clone') {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => AssetEditorScreen(
-                                      controller: ctrl,
-                                      cloneFromItem: item,
+                            PopupMenuButton<String>(
+                              tooltip: '更多操作',
+                              icon: const Icon(Icons.more_horiz_rounded, size: 19),
+                              constraints: const BoxConstraints(
+                                minWidth: 34,
+                                minHeight: 34,
+                              ),
+                              padding: EdgeInsets.zero,
+                              onSelected: (action) {
+                                if (action == 'graph' &&
+                                    widget.onOpenGraphForItem != null) {
+                                  Navigator.of(context).pop();
+                                  widget.onOpenGraphForItem!(item.id);
+                                } else if (action == 'clone') {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => AssetEditorScreen(
+                                        controller: ctrl,
+                                        cloneFromItem: item,
+                                      ),
+                                    ),
+                                  );
+                                } else if (action == 'delete') {
+                                  _confirmDelete(item);
+                                }
+                              },
+                              itemBuilder: (_) => [
+                                if (widget.onOpenGraphForItem != null)
+                                  const PopupMenuItem<String>(
+                                    value: 'graph',
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.hub_outlined, size: 19),
+                                        SizedBox(width: 10),
+                                        Text('在图谱中查看'),
+                                      ],
                                     ),
                                   ),
-                                );
-                              } else if (action == 'delete') {
-                                _confirmDelete(item);
-                              }
-                            },
-                            itemBuilder: (_) => [
-                              if (widget.onOpenGraphForItem != null)
                                 const PopupMenuItem<String>(
-                                  value: 'graph',
+                                  value: 'clone',
                                   child: Row(
                                     children: [
-                                      Icon(Icons.hub_outlined, size: 19),
+                                      Icon(Icons.copy_all_rounded, size: 19),
                                       SizedBox(width: 10),
-                                      Text('在关联图谱中分析影响'),
+                                      Text('克隆为新资产'),
                                     ],
                                   ),
                                 ),
-                              const PopupMenuItem<String>(
-                                value: 'clone',
-                                child: Row(
-                                  children: [
-                                    Icon(Icons.copy_all_rounded, size: 19),
-                                    SizedBox(width: 10),
-                                    Text('克隆为新资产'),
-                                  ],
+                                PopupMenuItem<String>(
+                                  value: 'delete',
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.delete_outline_rounded,
+                                        size: 19,
+                                        color: scheme.error,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Text(
+                                        '删除资产',
+                                        style: TextStyle(color: scheme.error),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              PopupMenuItem<String>(
-                                value: 'delete',
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.delete_outline_rounded,
-                                      size: 19,
-                                      color: scheme.error,
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Text(
-                                      '删除资产',
-                                      style: TextStyle(color: scheme.error),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
             ],
           ),
           body: ListView(

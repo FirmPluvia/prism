@@ -85,6 +85,10 @@ class BankCardDetails {
   final String statementDay;
   final String dueDay;
   final String boundPhone;
+  final String cardStyleKey;
+  final int? customCardColorValue;
+  final int? customCardSecondaryColorValue;
+  final String? customCardImageBase64;
 
   const BankCardDetails({
     this.bankName = '',
@@ -100,6 +104,10 @@ class BankCardDetails {
     this.statementDay = '',
     this.dueDay = '',
     this.boundPhone = '',
+    this.cardStyleKey = '',
+    this.customCardColorValue,
+    this.customCardSecondaryColorValue,
+    this.customCardImageBase64,
   });
 
   String get last4 {
@@ -123,6 +131,11 @@ class BankCardDetails {
       statementDay: map['statementDay'] as String? ?? '',
       dueDay: map['dueDay'] as String? ?? '',
       boundPhone: map['boundPhone'] as String? ?? '',
+      cardStyleKey: map['cardStyleKey'] as String? ?? '',
+      customCardColorValue: (map['customCardColorValue'] as num?)?.toInt(),
+      customCardSecondaryColorValue:
+          (map['customCardSecondaryColorValue'] as num?)?.toInt(),
+      customCardImageBase64: map['customCardImageBase64'] as String?,
     );
   }
 
@@ -140,6 +153,13 @@ class BankCardDetails {
         'statementDay': statementDay,
         'dueDay': dueDay,
         'boundPhone': boundPhone,
+        if (cardStyleKey.isNotEmpty) 'cardStyleKey': cardStyleKey,
+        if (customCardColorValue != null)
+          'customCardColorValue': customCardColorValue,
+        if (customCardSecondaryColorValue != null)
+          'customCardSecondaryColorValue': customCardSecondaryColorValue,
+        if (customCardImageBase64 != null && customCardImageBase64!.isNotEmpty)
+          'customCardImageBase64': customCardImageBase64,
       };
 }
 

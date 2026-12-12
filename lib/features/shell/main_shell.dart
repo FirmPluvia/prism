@@ -343,7 +343,11 @@ class _MainShellState extends State<MainShell> {
       bottomNavigationBar: dockedNavBar,
       body: Stack(
         children: [
-          Positioned.fill(
+          Positioned(
+            top: statusBarTop + 68,
+            left: 0,
+            right: 0,
+            bottom: 0,
             child: CartoonAmbientBackdrop(
               preset: prefs.themePreset,
               isDark: Theme.of(context).brightness == Brightness.dark,

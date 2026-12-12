@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/constants/app_theme.dart';
+import '../../core/constants/bank_card_styles.dart';
 import '../../core/crypto/password_generator.dart';
 import '../../core/models/asset_category.dart';
 import '../../core/models/custom_field.dart';
@@ -89,6 +92,10 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
   late TextEditingController _cardStmtDayCtrl;
   late TextEditingController _cardDueDayCtrl;
   late TextEditingController _cardPhoneCtrl;
+  late String _cardStyleKey;
+  int? _customCardColorValue;
+  int? _customCardSecondaryColorValue;
+  String? _customCardImageBase64;
 
   // SIM / eSIM controllers
   late String _esimSimType;
@@ -205,6 +212,10 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
     _cardStmtDayCtrl = TextEditingController(text: card.statementDay);
     _cardDueDayCtrl = TextEditingController(text: card.dueDay);
     _cardPhoneCtrl = TextEditingController(text: card.boundPhone);
+    _cardStyleKey = card.cardStyleKey;
+    _customCardColorValue = card.customCardColorValue;
+    _customCardSecondaryColorValue = card.customCardSecondaryColorValue;
+    _customCardImageBase64 = card.customCardImageBase64;
 
     final esim = item?.esimDetails ?? const EsimDetails();
     _esimSimType = esim.simType == '普通 SIM' ? '普通 SIM' : 'eSIM';
@@ -495,6 +506,10 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
           statementDay: _cardStmtDayCtrl.text.trim(),
           dueDay: _cardDueDayCtrl.text.trim(),
           boundPhone: _cardPhoneCtrl.text.trim(),
+          cardStyleKey: _cardStyleKey,
+          customCardColorValue: _customCardColorValue,
+          customCardSecondaryColorValue: _customCardSecondaryColorValue,
+          customCardImageBase64: _customCardImageBase64,
         ).toMap();
       case AssetCategory.esim:
         final isPhysical = _esimSimType == '普通 SIM';
@@ -1799,6 +1814,152 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
                 ),
               ],
             ),
+            const SizedBox(height: 12),
+            const Text(
+              '卡面外观',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  ChoiceChip(
+                    showCheckmark: false,
+                    label: const Text('自动识别'),
+                    selected: _cardStyleKey.isEmpty,
+                    onSelected: (_) => setState(() => _cardStyleKey = ''),
+                  ),
+                  const SizedBox(width: 8),
+                  ...BankCardStyles.presets.map(
+                    (preset) => Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        showCheckmark: false,
+                        avatar: Container(
+                          width: 14,
+                          height: 14,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: LinearGradient(colors: preset.colors),
+                          ),
+                        ),
+                        label: Text(preset.label),
+                        selected: _cardStyleKey == preset.key,
+                        onSelected: (_) =>
+                            setState(() => _cardStyleKey = preset.key),
+                      ),
+                    ),
+                  ),
+                  ChoiceChip(
+                    showCheckmark: false,
+                    avatar: const Icon(Icons.palette_outlined, size: 16),
+                    label: const Text('自定义配色'),
+                    selected: _cardStyleKey == 'custom_color',
+                    onSelected: (_) => setState(() {
+                      _cardStyleKey = 'custom_color';
+                      _customCardColorValue ??=
+                          BankCardStyles.customColorChoices.first;
+                    }),
+                  ),
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    showCheckmark: false,
+                    avatar: const Icon(Icons.image_outlined, size: 16),
+                    label: const Text('自定义图片'),
+                    selected: _cardStyleKey == 'custom_image',
+                    onSelected: (_) async {
+                      final picked = await FilePicker.pickFile(
+                        dialogTitle: '选择银行卡自定义卡面图片',
+                        type: FileType.image,
+                      );
+                      if (picked == null || !mounted) return;
+                      final bytes = await picked.readAsBytes();
+                      if (bytes.isEmpty || !mounted) return;
+                      if (bytes.length > 2 * 1024 * 1024) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('卡面图片建议小于 2MB')),
+                        );
+                        return;
+                      }
+                      setState(() {
+                        _cardStyleKey = 'custom_image';
+                        _customCardImageBase64 = base64Encode(bytes);
+                      });
+                    },
+                  ),
+                ],
+              ),
+            ),
+            if (_cardStyleKey == 'custom_color') ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: BankCardStyles.customColorChoices.map((colorVal) {
+                  final selected = _customCardColorValue == colorVal;
+                  final c = Color(colorVal);
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () =>
+                        setState(() => _customCardColorValue = colorVal),
+                    child: Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: c,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: selected
+                              ? Theme.of(context).colorScheme.onSurface
+                              : Colors.white.withValues(alpha: 0.7),
+                          width: selected ? 2.4 : 1.2,
+                        ),
+                      ),
+                      child: selected
+                          ? const Icon(
+                              Icons.check_rounded,
+                              size: 16,
+                              color: Colors.white,
+                            )
+                          : null,
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+            if (_cardStyleKey == 'custom_image' &&
+                _customCardImageBase64 != null) ...[
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  height: 76,
+                  width: double.infinity,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.memory(
+                        base64Decode(_customCardImageBase64!),
+                        fit: BoxFit.cover,
+                      ),
+                      Positioned(
+                        right: 6,
+                        top: 6,
+                        child: IconButton.filledTonal(
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => setState(() {
+                            _customCardImageBase64 = null;
+                            _cardStyleKey = '';
+                          }),
+                          icon: const Icon(Icons.close_rounded, size: 16),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             _buildOtherParamsSection([
               Row(
                 children: [
