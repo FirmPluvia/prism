@@ -14,6 +14,7 @@ import '../../core/utils/esim_utils.dart';
 import '../../widgets/app_icon_picker_sheet.dart';
 import '../../widgets/asset_avatar.dart';
 import '../../widgets/attachment_gallery.dart';
+import '../../widgets/cartoon_theme_decor.dart';
 import '../../widgets/password_generator_sheet.dart';
 import 'link_picker_dialog.dart';
 
@@ -747,10 +748,20 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
     final scheme = Theme.of(context).colorScheme;
     final hasAnyCustomIcon =
         _customIconBase64 != null || _presetIconKey != null;
+    final themePreset = widget.controller.prefs.themePreset;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isEditing ? '编辑资产' : '新增资产'),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (themePreset.isCartoon) ...[
+              CartoonMascotBadge(preset: themePreset, size: 28),
+              const SizedBox(width: 8),
+            ],
+            Text(isEditing ? '编辑资产' : '新增资产'),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: _isFavorite ? '取消收藏' : '设为收藏',
@@ -773,10 +784,20 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
           children: [
+            CartoonEditorBanner(
+              preset: themePreset,
+              isEditing: isEditing,
+            ),
             if (!isEditing) ...[
-              const Text(
-                '资产类型',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+              Row(
+                children: [
+                  const Text(
+                    '资产类型',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                  ),
+                  const Spacer(),
+                  CartoonStickerPill(preset: themePreset),
+                ],
               ),
               const SizedBox(height: 10),
               LayoutBuilder(

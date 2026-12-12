@@ -9,6 +9,7 @@ import '../../core/models/asset_link.dart';
 import '../../core/models/vault_item.dart';
 import '../../core/state/vault_controller.dart';
 import '../../widgets/asset_avatar.dart';
+import '../../widgets/cartoon_theme_decor.dart';
 import '../../widgets/prism_glass_surface.dart';
 import '../vault/asset_detail_screen.dart';
 import '../vault/link_picker_dialog.dart';
@@ -528,8 +529,11 @@ class _GraphScreenState extends State<GraphScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.hub_outlined,
-                  size: 52, color: scheme.onSurfaceVariant),
+              if (ctrl.prefs.themePreset.isCartoon)
+                CartoonMascotBadge(preset: ctrl.prefs.themePreset, size: 68)
+              else
+                Icon(Icons.hub_outlined,
+                    size: 52, color: scheme.onSurfaceVariant),
               const SizedBox(height: 12),
               const Text(
                 '暂无可用于构建图谱的资产',

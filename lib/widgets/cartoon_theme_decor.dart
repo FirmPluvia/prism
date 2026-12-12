@@ -841,3 +841,92 @@ class CartoonSecurityTipBanner extends StatelessWidget {
   }
 }
 
+/// Compact mascot banner for AssetEditorScreen (Add / Edit Asset).
+class CartoonEditorBanner extends StatelessWidget {
+  final ThemePresetPreference preset;
+  final bool isEditing;
+
+  const CartoonEditorBanner({
+    super.key,
+    required this.preset,
+    required this.isEditing,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!preset.isCartoon) return const SizedBox.shrink();
+    final (primary, secondary) = _cartoonPalette(preset);
+    final scheme = Theme.of(context).colorScheme;
+
+    final (title, subtitle) = switch (preset) {
+      ThemePresetPreference.cinnamoroll => (
+          isEditing ? '整理云朵小档案' : '给新宝藏找个软绵绵的窝',
+          '选个喜欢的分类和图标，云朵会替你牢牢记住～',
+        ),
+      ThemePresetPreference.strawberrySouffle => (
+          isEditing ? '更新草莓甜心记录' : '添加一份新的草莓小秘密',
+          '填好关键信息后，舒芙蕾会帮你加密收好！',
+        ),
+      ThemePresetPreference.blackberryKuromi => (
+          isEditing ? '修改暗夜机密档案' : '录入新的酷洛米机密资产',
+          '支持自定义参数与关联图谱，酷飒又安全！',
+        ),
+      ThemePresetPreference.caramelPudding => (
+          isEditing ? '调整布丁收纳盒' : '往布丁收纳盒里添新成员',
+          '重要凭证都会在本地端到端加密保存哦～',
+        ),
+      ThemePresetPreference.minimalDefault => ('', ''),
+    };
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: ShapeDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            primary.withValues(alpha: 0.13),
+            secondary.withValues(alpha: 0.11),
+          ],
+        ),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: primary.withValues(alpha: 0.26)),
+        ),
+      ),
+      child: Row(
+        children: [
+          CartoonMascotBadge(preset: preset, size: 38),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          CartoonCornerDoodle(preset: preset, size: 28),
+        ],
+      ),
+    );
+  }
+}
+
+

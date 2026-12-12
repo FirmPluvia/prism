@@ -4,6 +4,7 @@ import '../../core/constants/app_theme.dart';
 import '../../core/models/vault_item.dart';
 import '../../core/state/vault_controller.dart';
 import '../../widgets/asset_avatar.dart';
+import '../../widgets/cartoon_theme_decor.dart';
 import '../../widgets/totp_code_card.dart';
 import '../vault/asset_detail_screen.dart';
 
@@ -69,6 +70,19 @@ class _TotpAuthenticatorScreenState extends State<TotpAuthenticatorScreen> {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
+              if (ctrl.prefs.themePreset.isCartoon) ...[
+                Row(
+                  children: [
+                    CartoonStickerPill(preset: ctrl.prefs.themePreset),
+                    const Spacer(),
+                    CartoonCornerDoodle(
+                      preset: ctrl.prefs.themePreset,
+                      size: 28,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+              ],
               TextField(
                 controller: _searchCtrl,
                 onChanged: (_) => setState(() {}),
@@ -94,11 +108,17 @@ class _TotpAuthenticatorScreenState extends State<TotpAuthenticatorScreen> {
                     padding: const EdgeInsets.all(24),
                     child: Column(
                       children: [
-                        Icon(
-                          Icons.security_rounded,
-                          size: 40,
-                          color: PrismColors.emeraldAccent.withValues(alpha: 0.7),
-                        ),
+                        if (ctrl.prefs.themePreset.isCartoon)
+                          CartoonMascotBadge(
+                            preset: ctrl.prefs.themePreset,
+                            size: 64,
+                          )
+                        else
+                          Icon(
+                            Icons.security_rounded,
+                            size: 40,
+                            color: PrismColors.emeraldAccent.withValues(alpha: 0.7),
+                          ),
                         const SizedBox(height: 12),
                         const Text(
                           '暂无 2FA 动态令牌',

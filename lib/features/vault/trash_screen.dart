@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/models/vault_item.dart';
 import '../../core/state/vault_controller.dart';
 import '../../widgets/asset_avatar.dart';
+import '../../widgets/cartoon_theme_decor.dart';
 
 class TrashScreen extends StatelessWidget {
   final VaultController controller;
@@ -96,11 +97,17 @@ class TrashScreen extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.delete_outline_rounded,
-                        size: 52,
-                        color: scheme.onSurfaceVariant,
-                      ),
+                      if (controller.prefs.themePreset.isCartoon)
+                        CartoonMascotBadge(
+                          preset: controller.prefs.themePreset,
+                          size: 68,
+                        )
+                      else
+                        Icon(
+                          Icons.delete_outline_rounded,
+                          size: 52,
+                          color: scheme.onSurfaceVariant,
+                        ),
                       const SizedBox(height: 12),
                       const Text(
                         '回收站为空',
