@@ -9,6 +9,7 @@ import '../../core/utils/esim_utils.dart';
 import '../../widgets/asset_avatar.dart';
 import '../../widgets/attachment_gallery.dart';
 import '../../widgets/bank_card_visual.dart';
+import '../../widgets/cartoon_theme_decor.dart';
 import '../../widgets/esim_card_visual.dart';
 import '../../widgets/prism_glass_surface.dart';
 import '../../widgets/qr_code_view.dart';
@@ -240,6 +241,19 @@ class _AssetDetailScreenState extends State<AssetDetailScreen> {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
             children: [
+              if (ctrl.prefs.themePreset.isCartoon) ...[
+                Row(
+                  children: [
+                    CartoonStickerPill(preset: ctrl.prefs.themePreset),
+                    const Spacer(),
+                    CartoonCornerDoodle(
+                      preset: ctrl.prefs.themePreset,
+                      size: 28,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+              ],
               // Hero Visual Section
               if (item.category == AssetCategory.bankCard) ...[
                 BankCardVisual(

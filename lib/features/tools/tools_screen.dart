@@ -7,6 +7,7 @@ import '../../core/state/vault_controller.dart';
 import '../../core/utils/card_utils.dart';
 import '../../core/utils/esim_utils.dart';
 import '../../widgets/asset_avatar.dart';
+import '../../widgets/cartoon_theme_decor.dart';
 import '../../widgets/password_generator_sheet.dart';
 import '../vault/asset_detail_screen.dart';
 import 'totp_authenticator_screen.dart';
@@ -70,6 +71,7 @@ class ToolsScreen extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.fromLTRB(16, topInset + 8, 16, bottomInset + 28),
       children: [
+        CartoonSecurityTipBanner(preset: ctrl.prefs.themePreset),
         // Security Score Card
         Card(
           child: Padding(

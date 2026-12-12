@@ -305,6 +305,10 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
             widget.bottomInset + 86,
           ),
           children: [
+            CartoonGreetingBanner(
+              preset: ctrl.prefs.themePreset,
+              itemCount: all.length,
+            ),
             // Aligned search bar + sort + favorite toggle
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -964,8 +968,10 @@ class _AssetGridCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         onLongPress: onLongPress,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
+        child: Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1077,6 +1083,19 @@ class _AssetGridCard extends StatelessWidget {
               ),
             ],
           ),
+            ),
+            if (controller.prefs.themePreset.isCartoon)
+              Positioned(
+                right: 8,
+                bottom: 6,
+                child: IgnorePointer(
+                  child: CartoonCornerDoodle(
+                    preset: controller.prefs.themePreset,
+                    size: 26,
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );

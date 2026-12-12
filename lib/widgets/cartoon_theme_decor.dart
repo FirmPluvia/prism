@@ -524,3 +524,320 @@ class CartoonPasswordDots extends StatelessWidget {
     );
   }
 }
+
+/// Tiny hand-drawn pastel corner sticker for asset cards & detail headers.
+class CartoonCornerDoodle extends StatelessWidget {
+  final ThemePresetPreference preset;
+  final double size;
+
+  const CartoonCornerDoodle({
+    super.key,
+    required this.preset,
+    this.size = 30,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!preset.isCartoon) return const SizedBox.shrink();
+    final (primary, secondary) = _cartoonPalette(preset);
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _CornerDoodlePainter(
+          preset: preset,
+          primary: primary,
+          secondary: secondary,
+        ),
+      ),
+    );
+  }
+}
+
+class _CornerDoodlePainter extends CustomPainter {
+  final ThemePresetPreference preset;
+  final Color primary;
+  final Color secondary;
+
+  const _CornerDoodlePainter({
+    required this.preset,
+    required this.primary,
+    required this.secondary,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final fillA = Paint()..color = primary.withValues(alpha: 0.20);
+    final fillB = Paint()..color = secondary.withValues(alpha: 0.26);
+    final stroke = Paint()
+      ..color = primary.withValues(alpha: 0.45)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.3
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    switch (preset) {
+      case ThemePresetPreference.cinnamoroll:
+        // Fluffy cloud + tiny sparkle
+        final base = RRect.fromRectAndRadius(
+          Rect.fromLTWH(w * 0.14, h * 0.48, w * 0.72, h * 0.34),
+          Radius.circular(w * 0.18),
+        );
+        canvas.drawRRect(base, fillA);
+        canvas.drawCircle(Offset(w * 0.36, h * 0.48), w * 0.18, fillA);
+        canvas.drawCircle(Offset(w * 0.58, h * 0.42), w * 0.22, fillA);
+        canvas.drawRRect(base, stroke);
+        canvas.drawCircle(Offset(w * 0.80, h * 0.24), w * 0.08, fillB);
+      case ThemePresetPreference.strawberrySouffle:
+        // Little heart + berry dot
+        final cx = w * 0.52;
+        final cy = h * 0.54;
+        final r = w * 0.24;
+        final heart = Path()
+          ..moveTo(cx, cy + r * 0.85)
+          ..cubicTo(
+            cx - r * 1.4,
+            cy + r * 0.1,
+            cx - r * 0.85,
+            cy - r * 0.9,
+            cx,
+            cy - r * 0.25,
+          )
+          ..cubicTo(
+            cx + r * 0.85,
+            cy - r * 0.9,
+            cx + r * 1.4,
+            cy + r * 0.1,
+            cx,
+            cy + r * 0.85,
+          );
+        canvas.drawPath(heart, fillA);
+        canvas.drawPath(heart, stroke);
+        canvas.drawCircle(Offset(w * 0.22, h * 0.28), w * 0.07, fillB);
+      case ThemePresetPreference.blackberryKuromi:
+        // Crescent + diamond
+        final moonPath = Path()
+          ..addOval(Rect.fromCircle(center: Offset(w * 0.46, h * 0.52), radius: w * 0.26));
+        final cutPath = Path()
+          ..addOval(Rect.fromCircle(center: Offset(w * 0.58, h * 0.44), radius: w * 0.22));
+        final crescent = Path.combine(PathOperation.difference, moonPath, cutPath);
+        canvas.drawPath(crescent, fillA);
+        canvas.drawPath(crescent, stroke);
+        final dx = w * 0.78;
+        final dy = h * 0.72;
+        final dr = w * 0.11;
+        final diamond = Path()
+          ..moveTo(dx, dy - dr)
+          ..lineTo(dx + dr, dy)
+          ..lineTo(dx, dy + dr)
+          ..lineTo(dx - dr, dy)
+          ..close();
+        canvas.drawPath(diamond, fillB);
+      case ThemePresetPreference.caramelPudding:
+        // Caramel pudding cup + star
+        final cup = Path()
+          ..moveTo(w * 0.24, h * 0.78)
+          ..lineTo(w * 0.32, h * 0.40)
+          ..lineTo(w * 0.72, h * 0.40)
+          ..lineTo(w * 0.80, h * 0.78)
+          ..close();
+        canvas.drawPath(cup, fillA);
+        canvas.drawPath(cup, stroke);
+        final cap = RRect.fromRectAndRadius(
+          Rect.fromLTWH(w * 0.29, h * 0.32, w * 0.46, h * 0.14),
+          Radius.circular(w * 0.07),
+        );
+        canvas.drawRRect(cap, fillB);
+      case ThemePresetPreference.minimalDefault:
+        break;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CornerDoodlePainter oldDelegate) =>
+      oldDelegate.preset != preset ||
+      oldDelegate.primary != primary ||
+      oldDelegate.secondary != secondary;
+}
+
+/// Compact greeting banner with mini mascot & themed copy for VaultHomeScreen.
+class CartoonGreetingBanner extends StatelessWidget {
+  final ThemePresetPreference preset;
+  final int itemCount;
+
+  const CartoonGreetingBanner({
+    super.key,
+    required this.preset,
+    required this.itemCount,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!preset.isCartoon) return const SizedBox.shrink();
+    final (primary, secondary) = _cartoonPalette(preset);
+    final scheme = Theme.of(context).colorScheme;
+
+    final (title, subtitle) = switch (preset) {
+      ThemePresetPreference.cinnamoroll => (
+          '软绵绵云朵守护中',
+          '今日也在安心保管 $itemCount 项重要秘密',
+        ),
+      ThemePresetPreference.strawberrySouffle => (
+          '草莓舒芙蕾贴贴',
+          '甜度与安全感双满分 · 已加密 $itemCount 项资产',
+        ),
+      ThemePresetPreference.blackberryKuromi => (
+          '黑莓酷洛米巡逻中',
+          '酷飒守护你的 $itemCount 份宝藏与关联',
+        ),
+      ThemePresetPreference.caramelPudding => (
+          '焦糖布丁暖心屋',
+          '稳稳收纳着 $itemCount 项日常重要记录',
+        ),
+      ThemePresetPreference.minimalDefault => ('', ''),
+    };
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      decoration: ShapeDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            primary.withValues(alpha: 0.14),
+            secondary.withValues(alpha: 0.12),
+          ],
+        ),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: primary.withValues(alpha: 0.28)),
+        ),
+      ),
+      child: Row(
+        children: [
+          CartoonMascotBadge(preset: preset, size: 42),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          CartoonCornerDoodle(preset: preset, size: 32),
+        ],
+      ),
+    );
+  }
+}
+
+/// Cute dotted divider with centered cartoon motif.
+class CartoonSectionDivider extends StatelessWidget {
+  final ThemePresetPreference preset;
+
+  const CartoonSectionDivider({super.key, required this.preset});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!preset.isCartoon) return const SizedBox.shrink();
+    final (primary, secondary) = _cartoonPalette(preset);
+    final icon = switch (preset) {
+      ThemePresetPreference.cinnamoroll => Icons.cloud_rounded,
+      ThemePresetPreference.strawberrySouffle => Icons.favorite_rounded,
+      ThemePresetPreference.blackberryKuromi => Icons.auto_awesome_rounded,
+      ThemePresetPreference.caramelPudding => Icons.star_rounded,
+      ThemePresetPreference.minimalDefault => Icons.circle,
+    };
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Divider(color: primary.withValues(alpha: 0.22), thickness: 1),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Icon(icon, size: 15, color: secondary.withValues(alpha: 0.85)),
+          ),
+          Expanded(
+            child: Divider(color: primary.withValues(alpha: 0.22), thickness: 1),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Speech-bubble style security tip card for ToolsScreen.
+class CartoonSecurityTipBanner extends StatelessWidget {
+  final ThemePresetPreference preset;
+
+  const CartoonSecurityTipBanner({super.key, required this.preset});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!preset.isCartoon) return const SizedBox.shrink();
+    final (primary, secondary) = _cartoonPalette(preset);
+    final scheme = Theme.of(context).colorScheme;
+
+    final tip = switch (preset) {
+      ThemePresetPreference.cinnamoroll =>
+        '云朵小贴士：重要账号记得开启 2FA 两步验证，安全感像云朵一样满满的～',
+      ThemePresetPreference.strawberrySouffle =>
+        '草莓小贴士：定期更换弱密码和重复密码，甜美生活从安心防护开始！',
+      ThemePresetPreference.blackberryKuromi =>
+        '酷洛米提醒：高危密码和快到期的证件/密钥，我帮你盯紧啦！',
+      ThemePresetPreference.caramelPudding =>
+        '布丁小贴士：别忘了定时导出加密备份，双重保险更踏实哦～',
+      ThemePresetPreference.minimalDefault => '',
+    };
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: ShapeDecoration(
+        color: primary.withValues(alpha: 0.11),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: secondary.withValues(alpha: 0.35)),
+        ),
+      ),
+      child: Row(
+        children: [
+          CartoonMascotBadge(preset: preset, size: 36),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              tip,
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.35,
+                color: scheme.onSurface,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
