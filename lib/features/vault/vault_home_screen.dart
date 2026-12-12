@@ -772,17 +772,22 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
                 child: InkWell(
                   borderRadius: BorderRadius.circular(24),
                   onTap: () => _openEditor(initialCategory: _selectedCategory),
-                  child: const SizedBox(
+                  child: SizedBox(
                     height: 48,
                     child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 18),
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.add_rounded,
-                              color: Colors.white, size: 20),
-                          SizedBox(width: 6),
-                          Text(
+                          Icon(
+                            ctrl.prefs.themePreset.isCartoon
+                                ? Icons.auto_awesome_rounded
+                                : Icons.add_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 6),
+                          const Text(
                             '新增资产',
                             style: TextStyle(
                               color: Colors.white,

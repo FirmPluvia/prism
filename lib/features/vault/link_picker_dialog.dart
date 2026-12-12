@@ -4,6 +4,7 @@ import '../../core/models/asset_link.dart';
 import '../../core/models/vault_item.dart';
 import '../../core/state/vault_controller.dart';
 import '../../widgets/asset_avatar.dart';
+import '../../widgets/cartoon_theme_decor.dart';
 
 class LinkPickerResult {
   final VaultItem targetItem;
@@ -91,19 +92,25 @@ class _LinkPickerDialogState extends State<_LinkPickerDialog> {
               // Header
               Row(
                 children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: scheme.primary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(11),
+                  if (widget.controller.prefs.themePreset.isCartoon)
+                    CartoonMascotBadge(
+                      preset: widget.controller.prefs.themePreset,
+                      size: 38,
+                    )
+                  else
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: scheme.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Icon(
+                        Icons.add_link_rounded,
+                        color: scheme.primary,
+                        size: 20,
+                      ),
                     ),
-                    child: Icon(
-                      Icons.add_link_rounded,
-                      color: scheme.primary,
-                      size: 20,
-                    ),
-                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -129,6 +136,10 @@ class _LinkPickerDialogState extends State<_LinkPickerDialog> {
                         ),
                       ],
                     ),
+                  ),
+                  CartoonCornerDoodle(
+                    preset: widget.controller.prefs.themePreset,
+                    size: 26,
                   ),
                   IconButton(
                     tooltip: '关闭',

@@ -378,6 +378,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
                                   subtitle: '玉桂狗风 · 奶蓝',
                                   primaryColor: PrismColors.cloudSodaSky,
                                   secondaryColor: PrismColors.cloudSodaPink,
+                                  preset: ThemePresetPreference.cinnamoroll,
                                   selected: prefs.themePreset ==
                                       ThemePresetPreference.cinnamoroll,
                                   onTap: () => ctrl.updatePreferences(
@@ -399,6 +400,8 @@ class AppearanceSettingsScreen extends StatelessWidget {
                                   subtitle: '美乐蒂风 · 樱粉',
                                   primaryColor: PrismColors.strawberryPink,
                                   secondaryColor: PrismColors.strawberryCream,
+                                  preset:
+                                      ThemePresetPreference.strawberrySouffle,
                                   selected: prefs.themePreset ==
                                       ThemePresetPreference.strawberrySouffle,
                                   onTap: () => ctrl.updatePreferences(
@@ -420,6 +423,8 @@ class AppearanceSettingsScreen extends StatelessWidget {
                                   subtitle: '库洛米风 · 丁香',
                                   primaryColor: PrismColors.kuromiPurple,
                                   secondaryColor: PrismColors.kuromiPink,
+                                  preset:
+                                      ThemePresetPreference.blackberryKuromi,
                                   selected: prefs.themePreset ==
                                       ThemePresetPreference.blackberryKuromi,
                                   onTap: () => ctrl.updatePreferences(
@@ -441,6 +446,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
                                   subtitle: '布丁狗风 · 奶黄',
                                   primaryColor: PrismColors.puddingGold,
                                   secondaryColor: PrismColors.puddingCaramel,
+                                  preset: ThemePresetPreference.caramelPudding,
                                   selected: prefs.themePreset ==
                                       ThemePresetPreference.caramelPudding,
                                   onTap: () => ctrl.updatePreferences(
@@ -1429,6 +1435,7 @@ class _ThemePresetOptionCard extends StatelessWidget {
   final String subtitle;
   final Color primaryColor;
   final Color secondaryColor;
+  final ThemePresetPreference? preset;
   final bool selected;
   final VoidCallback onTap;
 
@@ -1437,6 +1444,7 @@ class _ThemePresetOptionCard extends StatelessWidget {
     required this.subtitle,
     required this.primaryColor,
     required this.secondaryColor,
+    this.preset,
     required this.selected,
     required this.onTap,
   });
@@ -1462,27 +1470,30 @@ class _ThemePresetOptionCard extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           child: Row(
             children: [
-              SizedBox(
-                width: 28,
-                height: 22,
-                child: Stack(
-                  children: [
-                    Positioned(
-                      left: 0,
-                      top: 2,
-                      child: Container(
-                        width: 18,
-                        height: 18,
-                        decoration: BoxDecoration(
-                          color: primaryColor,
-                          shape: BoxShape.circle,
+              if (preset != null && preset!.isCartoon)
+                CartoonMascotBadge(preset: preset!, size: 30)
+              else
+                SizedBox(
+                  width: 28,
+                  height: 22,
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        left: 0,
+                        top: 2,
+                        child: Container(
+                          width: 18,
+                          height: 18,
+                          decoration: BoxDecoration(
+                            color: primaryColor,
+                            shape: BoxShape.circle,
+                          ),
                         ),
                       ),
-                    ),
-                    Positioned(
-                      right: 0,
-                      top: 2,
-                      child: Container(
+                      Positioned(
+                        right: 0,
+                        top: 2,
+                        child: Container(
                         width: 16,
                         height: 16,
                         decoration: BoxDecoration(
