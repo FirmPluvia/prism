@@ -148,18 +148,32 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 24),
-        Center(
-          child: OutlinedButton.icon(
-            onPressed: () async {
-              await ctrl.loadSampleData();
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('已开启并导入示例资产与关联数据')),
-              );
+        const SizedBox(height: 16),
+        Card(
+          child: SwitchListTile(
+            secondary: const Icon(Icons.auto_awesome_outlined),
+            title: const Text('示例数据'),
+            subtitle: Text(
+              ctrl.hasSampleData
+                  ? '已开启预置示例资产与关联图谱'
+                  : '仅在设置中按需开启，关闭后将移除预置示例数据',
+            ),
+            value: ctrl.hasSampleData,
+            onChanged: (enabled) async {
+              if (enabled) {
+                await ctrl.loadSampleData();
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('已开启并导入示例资产与关联数据')),
+                );
+              } else {
+                await ctrl.clearSampleData();
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('已关闭并移除示例数据')),
+                );
+              }
             },
-            icon: const Icon(Icons.auto_awesome_outlined, size: 18),
-            label: const Text('开启示例数据'),
           ),
         ),
       ],

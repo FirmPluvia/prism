@@ -98,7 +98,6 @@ void main() {
       expect(cleared.presetIconKey, isNull);
       expect(cleared.presetIconColorValue, isNull);
 
-      expect(AssetCategory.fromId('appIdentity'), AssetCategory.account);
       expect(
         EsimDetails.fromMap(const {'simType': '普通 SIM'}).isPhysicalSim,
         isTrue,

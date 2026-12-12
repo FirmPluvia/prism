@@ -6,6 +6,39 @@ import '../models/vault_item.dart';
 import 'esim_utils.dart';
 
 class SampleVaultData {
+  static const String idEmailMain = 'sample-email-main';
+  static const String idGithub = 'sample-github';
+  static const String idCardVisa = 'sample-card-visa';
+  static const String idCardCmb = 'sample-card-cmb';
+  static const String idEsimUk = 'sample-esim-giffgaff';
+  static const String idEsimHk = 'sample-esim-clubsim';
+  static const String idAppAppleUs = 'sample-app-apple-us';
+  static const String idAppChatGpt = 'sample-app-chatgpt';
+  static const String idDevGithubSsh = 'sample-dev-github-ssh';
+
+  static const Set<String> sampleItemIds = <String>{
+    idEmailMain,
+    idGithub,
+    idCardVisa,
+    idCardCmb,
+    idEsimUk,
+    idEsimHk,
+    idAppAppleUs,
+    idAppChatGpt,
+    idDevGithubSsh,
+  };
+
+  static const Set<String> sampleLinkIds = <String>{
+    'sample-link-1',
+    'sample-link-2',
+    'sample-link-3',
+    'sample-link-4',
+    'sample-link-5',
+    'sample-link-6',
+    'sample-link-7',
+    'sample-link-8',
+  };
+
   static VaultDocument build({required String deviceId}) {
     final now = DateTime.now().toUtc();
     final esimUrgentDate = EsimUtils.formatDate(
@@ -17,16 +50,6 @@ class SampleVaultData {
     final lastCheckIn = EsimUtils.formatDate(
       DateTime.now().subtract(const Duration(days: 38)),
     );
-
-    const idEmailMain = 'sample-email-main';
-    const idGithub = 'sample-github';
-    const idCardVisa = 'sample-card-visa';
-    const idCardCmb = 'sample-card-cmb';
-    const idEsimUk = 'sample-esim-giffgaff';
-    const idEsimHk = 'sample-esim-clubsim';
-    const idAppAppleUs = 'sample-app-apple-us';
-    const idAppChatGpt = 'sample-app-chatgpt';
-    const idDevGithubSsh = 'sample-dev-github-ssh';
 
     final items = <VaultItem>[
       VaultItem(

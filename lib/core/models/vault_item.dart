@@ -35,10 +35,8 @@ class AccountDetails {
   });
 
   factory AccountDetails.fromMap(Map<String, dynamic> map) {
-    final user = map['username'] as String? ?? '';
-    final accId = map['accountId'] as String? ?? '';
     return AccountDetails(
-      username: user.isNotEmpty ? user : accId,
+      username: map['username'] as String? ?? '',
       email: map['email'] as String? ?? '',
       phone: map['phone'] as String? ?? '',
       password: map['password'] as String? ?? '',

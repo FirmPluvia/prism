@@ -211,7 +211,9 @@ class PrismTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: surfaceColor,
-        selectedColor: scheme.primary.withValues(alpha: 0.12),
+        selectedColor: scheme.primary.withValues(alpha: 0.14),
+        showCheckmark: false,
+        checkmarkColor: scheme.primary,
         side: BorderSide(color: borderColor),
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(12),
@@ -390,6 +392,8 @@ class PrismTheme {
       chipTheme: ChipThemeData(
         backgroundColor: surfaceColor,
         selectedColor: scheme.primary.withValues(alpha: 0.25),
+        showCheckmark: false,
+        checkmarkColor: scheme.primary,
         side: BorderSide(color: borderColor),
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(12),

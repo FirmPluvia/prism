@@ -136,11 +136,22 @@ void main() {
     expect(find.text('外观与液态玻璃'), findsOneWidget);
     expect(find.text('安全与隐私策略'), findsOneWidget);
     expect(find.text('离线加密备份与恢复 (.prism)'), findsOneWidget);
-    expect(find.text('开启示例数据'), findsOneWidget);
+    expect(find.text('示例数据'), findsOneWidget);
 
-    // Enable sample data from Settings bottom button
-    await tester.tap(find.text('开启示例数据'));
+    // Toggle sample data ON, then OFF, then ON again from Settings bottom switch
+    await tester.tap(find.text('示例数据'));
     await tester.pumpAndSettle();
+    expect(controller.hasSampleData, isTrue);
+    expect(controller.activeItems, isNotEmpty);
+
+    await tester.tap(find.text('示例数据'));
+    await tester.pumpAndSettle();
+    expect(controller.hasSampleData, isFalse);
+    expect(controller.activeItems, isEmpty);
+
+    await tester.tap(find.text('示例数据'));
+    await tester.pumpAndSettle();
+    expect(controller.hasSampleData, isTrue);
     expect(controller.activeItems, isNotEmpty);
 
     // Open Appearance secondary page and test nav bar + tab animation toggles
@@ -183,6 +194,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // Navigate to Tools tab and open dedicated 2FA Authenticator page
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('安全工具').first);
     await tester.pumpAndSettle();
     expect(find.text('保险库安全与保号体检'), findsOneWidget);

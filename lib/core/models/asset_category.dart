@@ -66,7 +66,6 @@ enum AssetCategory {
   });
 
   static AssetCategory fromId(String? id) {
-    if (id == 'appIdentity') return AssetCategory.account;
     for (final value in values) {
       if (value.id == id) return value;
     }

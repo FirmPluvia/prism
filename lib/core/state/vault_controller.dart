@@ -905,12 +905,49 @@ class VaultController extends ChangeNotifier {
     }
   }
 
+  bool get hasSampleData {
+    final doc = _document;
+    if (doc == null) return false;
+    return doc.activeItems
+        .any((item) => SampleVaultData.sampleItemIds.contains(item.id));
+  }
+
   Future<void> loadSampleData() async {
     final doc = _document;
     if (doc == null) return;
+    final cleanedDoc = doc.copyWith(
+      items: doc.items
+          .where((item) => !SampleVaultData.sampleItemIds.contains(item.id))
+          .toList(),
+      links: doc.links
+          .where((link) => !SampleVaultData.sampleLinkIds.contains(link.id))
+          .toList(),
+    );
     final sample = SampleVaultData.build(deviceId: doc.deviceId);
-    final merged = VaultMerger.merge(doc, sample);
+    final merged = VaultMerger.merge(cleanedDoc, sample);
     await _persistDocument(merged.mergedDocument);
+  }
+
+  Future<void> clearSampleData() async {
+    final doc = _document;
+    if (doc == null) return;
+    final now = DateTime.now().toUtc();
+    final updated = doc.copyWith(
+      revision: doc.revision + 1,
+      updatedAt: now,
+      items: doc.items
+          .where((item) => !SampleVaultData.sampleItemIds.contains(item.id))
+          .toList(),
+      links: doc.links
+          .where(
+            (link) =>
+                !SampleVaultData.sampleLinkIds.contains(link.id) &&
+                !SampleVaultData.sampleItemIds.contains(link.sourceId) &&
+                !SampleVaultData.sampleItemIds.contains(link.targetId),
+          )
+          .toList(),
+    );
+    await _persistDocument(updated);
   }
 
   Future<void> wipeLocalVault() async {

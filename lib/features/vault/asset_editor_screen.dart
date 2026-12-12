@@ -714,18 +714,76 @@ class _AssetEditorScreenState extends State<AssetEditorScreen> {
                 '资产类型',
                 style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
               ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: AssetCategory.values.map((cat) {
-                  return ChoiceChip(
-                    avatar: Icon(cat.icon, size: 16, color: cat.accentColor),
-                    label: Text(cat.shortLabel),
-                    selected: _category == cat,
-                    onSelected: (_) => setState(() => _category = cat),
+              const SizedBox(height: 10),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  const spacing = 8.0;
+                  final cols = constraints.maxWidth >= 460 ? 4 : 3;
+                  final tileWidth =
+                      (constraints.maxWidth - spacing * (cols - 1)) / cols;
+                  return Wrap(
+                    spacing: spacing,
+                    runSpacing: spacing,
+                    children: AssetCategory.values.map((cat) {
+                      final selected = _category == cat;
+                      return SizedBox(
+                        width: tileWidth,
+                        height: 42,
+                        child: Material(
+                          color: selected
+                              ? cat.accentColor.withValues(alpha: 0.14)
+                              : scheme.surface,
+                          shape: RoundedSuperellipseBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: BorderSide(
+                              color: selected
+                                  ? cat.accentColor
+                                  : scheme.outline,
+                              width: selected ? 1.5 : 1,
+                            ),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () => setState(() => _category = cat),
+                            child: Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 6),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    cat.icon,
+                                    size: 16,
+                                    color: selected
+                                        ? cat.accentColor
+                                        : cat.accentColor.withValues(alpha: 0.85),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Flexible(
+                                    child: Text(
+                                      cat.shortLabel,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: selected
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                        color: selected
+                                            ? cat.accentColor
+                                            : scheme.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
                   );
-                }).toList(),
+                },
               ),
               const SizedBox(height: 16),
             ],
